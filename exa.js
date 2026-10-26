@@ -1779,3 +1779,26 @@ const T=(a,d,hold,x)=>M({a,d,hold:hold||0},x||{});
   props:[{t:'floor',y:FL},{t:'mat',x1:-85,x2:60,y:FL-3}],
   frames:[T(pose(181,170,1),800,700),T(pose(177,193,0.93),700,2000)]};}
 })(window.EXA);
+
+(function(E){ const FL=4;const R=Math.PI/180;
+const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100;
+const M=(...o)=>Object.assign({},...o);
+const A_=v=>r1(Math.atan2(v[1],v[0])/R),Ln=v=>Math.hypot(v[0],v[1]);
+function seg(k,v,L0){const o={};o[k]=A_(v);o['s_'+k]=r2(Ln(v)/L0);return o;}
+// Face Pull am Kabelzug, sitzend: Bank vor dem Kabelturm, Rolle auf Augenhoehe, Seilgriff.
+// Rumpf aufrecht, minimal zurueckgelehnt und fix. Haende ziehen das Seil zur Stirn, Ellbogen hoch und weit,
+// Ende: Haende neben den Ohren (Aussenrotation). Exzentrisch langsam zurueck, Arme lang, Schultern bleiben hinten.
+const base={torso:-98,head:-92,thigh:0,shin:90,foot:0};
+const pk=(e,h)=>M(base,seg('uarm',e,29),{farm:A_([h[0]-e[0],h[1]-e[1]])});
+const PUL=[100,-158];
+E.cfacepull={view:'side',floor:FL,hl:['uarm','torso'],anchor:{j:'an1',at:[0,0]},
+ props:[{t:'floor',y:FL},{t:'bench',x:-74,y:-41,w:52,h:45},{t:'post',x:108,y1:-205,y2:FL},{t:'box',x:100,y:-163,w:12,h:9},{t:'band',from:'ha2',to:PUL},{t:'band',from:'ha1',to:PUL}],
+ frames:[
+  {a:pk([26,-11],[49,-22]),d:400,hold:250},
+  {a:pk([12,-10],[35,-23]),d:300},
+  {a:pk([0,-8],[20,-24]),d:300},
+  {a:pk([-13,-6],[3,-21]),d:650,hold:450},
+  {a:pk([0,-8],[20,-24]),d:500},
+  {a:pk([12,-10],[35,-23]),d:500},
+ ]};
+})(window.EXA);

@@ -44,7 +44,7 @@ async function cloudPush(){try{await CLOUD.push(snapshot());}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&window.CLOUD&&CLOUD.user){clearTimeout(pushT);cloudPush();}});
 
 /* ---------------- Profil ---------------- */
-const DEFPROF={eq:{chair:true,table:false,stairs:false,db:[],kb:[],bb:0,bench:false,rack:false,lm:false,loop:false,band:false,bar:false,dips:false,trx:false,rope:false},freq:3,dur:15,cardio:'run',cardioN:1,level:'fort'};
+const DEFPROF={eq:{chair:true,table:false,stairs:false,db:[],kb:[],bb:0,bench:false,rack:false,lm:false,loop:false,band:false,bar:false,dips:false,trx:false,rope:false,cable:false},freq:3,dur:15,cardio:'run',cardioN:1,level:'fort'};
 const KILIANPROF={eq:{chair:true,table:true,stairs:true,db:[5,10,15],kb:[],bb:0,bench:false,rack:false,lm:false,loop:true,band:false,bar:true,dips:true,trx:false,rope:false},freq:3,dur:15,cardio:'run',cardioN:1,level:'fort'};
 const prof=()=>S.profile||DEFPROF;
 function has(k){const e=prof().eq;if(k==='db'||k==='kb')return (e[k]||[]).length>0;if(k==='bb')return (e.bb||0)>0;return !!e[k];}
@@ -171,7 +171,10 @@ function ensurePlan(){
 function sessObj(sid){if(sid==='CUST')return custObj();return SESS.find(x=>x.id===sid);}
 function stationsOf(sid){return cfgOf(effProf(sid)).stations;}
 function sessEx(sid){if(sid==='CUST')return (S.custom&&S.custom.ex||[]).map((id,i)=>({slot:'CUST.'+i,pool:null,label:grpLabel(S.custom.of&&S.custom.of[i]),id}));
-  const s=(SESS_ALL.find(x=>x.id===sid))||SESS.find(x=>x.id===sid);return s.st.slice(0,stationsOf(sid)).map(([k,pool,label])=>({slot:sid+'.'+k,pool,label,id:S.plan.sel[sid+'.'+k]})).filter(e=>e.id);}
+  const s=(SESS_ALL.find(x=>x.id===sid))||SESS.find(x=>x.id===sid);const l=s.st.slice(0,stationsOf(sid)).map(([k,pool,label])=>({slot:sid+'.'+k,pool,label,id:S.plan.sel[sid+'.'+k]})).filter(e=>e.id);
+  const o=S.ord&&S.ord[sid];if(o&&o.length){const ix=e=>{const i=o.indexOf(e.slot);return i<0?999:i;};l.forEach((e,i)=>e._i=i);l.sort((a,b)=>ix(a)-ix(b)||a._i-b._i);}return l;}
+function moveSlot(sid,slot,dir){const l=sessEx(sid).map(e=>e.slot);const i=l.indexOf(slot),j=i+dir;if(i<0||j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];
+  const full=((SESS_ALL.find(x=>x.id===sid))||SESS.find(x=>x.id===sid)).st.map(([k])=>sid+'.'+k);S.ord=S.ord||{};S.ord[sid]=l.concat(full.filter(k=>!l.includes(k)));save();}
 function slotOfId(id){for(const k in S.plan.sel)if(S.plan.sel[k]===id)return k;return null;}
 function slotLabel(slot){const [sid,k]=slot.split('.');if(sid==='CUST')return 'Eigenes Training';const s=SESS_ALL.find(x=>x.id===sid)||SESS.find(x=>x.id===sid);if(!s)return '';const st=s.st.find(x=>x[0]===k);return st?`${s.name} · ${st[2]}`:s.name;}
 function swapSlot(slot,id){S.plan.sel[slot]=id;S.plan.user[slot]=true;save();}
@@ -255,6 +258,9 @@ const I={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
  swap:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>',
+ note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+ arrup:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+ arrdn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
  video:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h11a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zm13 4l4-2.5v9L17 14z"/></svg>',
  fig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M12 14l-4 7M12 14l4 7M7 10h10"/></svg>',
@@ -332,6 +338,18 @@ function vidSwap(root,vid,fb){
 }
 function vidStop(){clearInterval(VPT);try{VP&&VP.destroy&&VP.destroy();}catch(e){}VP=null;VCUR='';}
 
+/* ---------------- Notizen ---------------- */
+function noteOf(id){return ((S.notes||{})[id]||'').trim();}
+function setNote(id,t){S.notes=S.notes||{};t=(t||'').slice(0,500);if(t.trim())S.notes[id]=t;else delete S.notes[id];save();}
+function noteBox(id){return `<div class="notebox"><label for="nt_${id}">Deine Notiz</label><textarea id="nt_${id}" data-note="${id}" rows="2" maxlength="500" placeholder="z. B. Sitzhöhe 4, enger Griff, links vorsichtig">${esc((S.notes||{})[id]||'')}</textarea></div>`;}
+function bindNote(root){$$('[data-note]',root).forEach(t=>{let to=null;const go=()=>{clearTimeout(to);setNote(t.dataset.note,t.value);};t.oninput=()=>{clearTimeout(to);to=setTimeout(go,600);};t.onblur=go;});}
+function noteSheet(id,after){
+  openSheet(`<div class="pat">${esc(EX[id].n)}</div><h3>Notiz</h3><div class="small" style="margin:4px 0 10px">Erscheint ab jetzt bei jeder Einheit mit dieser Übung.</div>${noteBox(id)}
+    <div class="btnrow" style="margin-top:12px"><button class="btn pri" id="nsave">Speichern</button></div>`,sh=>{bindNote(sh);
+    const ta=$('textarea',sh);setTimeout(()=>{try{ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);}catch(e){}},250);
+    $('#nsave',sh).onclick=()=>{setNote(id,ta.value);closeSheet();after&&after();};});
+}
+
 /* ---------------- Übungsdetail ---------------- */
 function doseChips(id){
   const x=EX[id];const ch=[];
@@ -361,6 +379,7 @@ function exDetail(id){
       ${v?`<div class="mtoggle"><button class="on" data-m="fig">${I.fig} Animation</button><button data-m="v">${I.video} Video</button>${v.alt?'<button data-m="alt">Alternative</button>':''}</div>`:''}
       <div class="dose">${doseChips(id).map(c=>`<span>${esc(c)}</span>`).join('')}</div>
       <ul class="cues">${x.c.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
+      ${x.type!=='run'?noteBox(id):''}
       <div class="kv"><b>Häufigster Fehler:</b> ${esc(x.e)}</div>
       <div class="kv"><b>Schwerer:</b> ${esc(x.p)}</div>
       <div class="kv"><b>Leichter:</b> ${esc(x.r)}</div>
@@ -371,7 +390,7 @@ function exDetail(id){
       ${v?`<div class="small" style="margin-top:12px">Video: ${esc(v.c)} · <a href="https://www.youtube.com/watch?v=${v.v}" target="_blank" rel="noopener" style="color:var(--ink3)">auf YouTube öffnen</a></div>`:''}
       ${x.src&&x.src.length?`<div class="flinks" style="margin-top:10px"><div class="small" style="margin-bottom:2px">Quellen zur Technik</div>${x.src.map(u=>{let h='';try{h=new URL(u).hostname.replace(/^www\./,'');}catch(e){}return `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(h)}</a>`;}).join('')}</div>`:''}`,
     sh=>{
-      bindRate(sh,render);
+      bindRate(sh,render);bindNote(sh);
       $$('.mtoggle button',sh).forEach(b=>b.onclick=()=>{
         $$('.mtoggle button',sh).forEach(o=>o.classList.toggle('on',o===b));
         const m=$('#dmedia',sh);
@@ -454,7 +473,7 @@ function sessSheet(sid){
   openSheet(`<div class="pat">${esc(s.sub)}</div><h3>${esc(s.name)}</h3>${done?`<div class="small" style="margin-top:4px">Erledigt am ${fmtD(done)}</div>`:''}
    <h2 style="margin-top:16px">Stationen</h2>
    ${ex.map((e,i)=>`<div class="excard" data-exd="${e.id}"><div class="fig" data-fig="${e.id}" data-aspect="1"></div><div class="t"><b>${i+1}. ${esc(EX[e.id].n)}</b><span>${esc(e.label)} · ${esc(doseChips(e.id).slice(0,2).join(' · '))}</span>
-     <div style="display:flex;gap:6px;margin-top:6px"><button class="chip" data-swap="${e.slot}" style="padding:5px 10px;font-size:12px">${I.swap.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} Tauschen</button></div></div>
+     <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="chip" data-swap="${e.slot}" style="padding:5px 10px;font-size:12px">${I.swap.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} Tauschen</button><button class="chip mvb" data-mv="${e.slot}" data-dir="-1" ${i===0?'disabled':''} aria-label="Nach oben">${I.arrup}</button><button class="chip mvb" data-mv="${e.slot}" data-dir="1" ${i===ex.length-1?'disabled':''} aria-label="Nach unten">${I.arrdn}</button></div>${noteOf(e.id)?`<div class="exnote">${I.note}${esc(noteOf(e.id))}</div>`:''}</div>
      <div class="thumbs" style="flex-direction:column"><button class="th up ${rateOf(e.id)===1?'on':''}" data-rate="1" data-id="${e.id}">${I.up}</button><button class="th down ${rateOf(e.id)===-1?'on':''}" data-rate="-1" data-id="${e.id}">${I.down}</button></div></div>`).join('')}
    ${bonus.id?`<h2>Bonus · optional · ${esc(bonus.theme)}</h2>
    <div class="excard" data-exd="${bonus.id}"><div class="fig" data-fig="${bonus.id}" data-aspect="1"></div><div class="t"><b>${esc(EX[bonus.id].n)}</b><span>2 Runden am Ende, wenn du Lust hast</span></div></div>`:''}
@@ -464,6 +483,7 @@ function sessSheet(sid){
   sh=>{bindRate(sh,()=>{sessSheet(sid);renderHome();});
     $$('[data-exd]',sh).forEach(c=>c.onclick=e=>{if(e.target.closest('button'))return;exDetail(c.dataset.exd);});
     $$('[data-swap]',sh).forEach(b=>b.onclick=e=>{e.stopPropagation();swapSheet(b.dataset.swap,()=>{sessSheet(sid);renderHome();});});
+    $$('[data-mv]',sh).forEach(b=>b.onclick=e=>{e.stopPropagation();const y=sh.scrollTop;moveSlot(sid,b.dataset.mv,+b.dataset.dir);sessSheet(sid);$('#sheet').scrollTop=y;renderHome();});
     $('#go',sh).onclick=()=>{audio();closeSheet();startSession(sid,false);};
     $('#gos',sh).onclick=()=>{audio();closeSheet();startSession(sid,true);};
     const lb=$('#logb',sh);if(lb)lb.onclick=()=>logSheet(sid);const ud=$('#undo',sh);if(ud)ud.onclick=()=>{unmarkDone(sid);toast('Zurückgesetzt.');closeSheet();renderAll();};});
@@ -597,7 +617,7 @@ function startSession(sid,short){
   }
   if(!short&&sid!=='CUST'&&S.week.bonus[sid]&&S.week.bonus[sid].id&&!ex.some(e=>e.id===S.week.bonus[sid].id))steps.push({k:'bonus',id:S.week.bonus[sid].id,theme:S.week.bonus[sid].theme});
   steps.push({k:'end'});
-  Object.assign(P,{on:true,sid,short,est:short?null:rawEst(sid),steps,i:0,t0:Date.now(),buf:{},exIds:ex.map(e=>e.id),bonusDone:false,timer:null,media:'fig'});
+  Object.assign(P,{on:true,sid,short,mode,est:short?null:rawEst(sid),steps,i:0,t0:Date.now(),buf:{},exIds:ex.map(e=>e.id),bonusDone:false,timer:null,media:'fig'});
   $('#player').classList.add('on');document.body.style.overflow='hidden';wake(true);
   renderStep();
 }
@@ -621,9 +641,22 @@ function dropEx(id){
   while(P.steps[P.i]&&P.steps[P.i].k==='rest')P.i++;
   toast((EX[id]?EX[id].n:'Übung')+' heute weggelassen');renderStep();
 }
+// Übung nach hinten schieben (z. B. Gerät belegt): nur die Übungs-Schritte tauschen, Pausen bleiben an ihrem Platz
+function laterPlan(){const cur=P.steps[P.i];if(!cur||cur.k!=='ex')return null;const zirkel=P.mode==='zirkel';
+  const pos=[];for(let j=P.i;j<P.steps.length;j++){const s=P.steps[j];if(s.k==='ex'&&(!zirkel||s.r===cur.r))pos.push(j);}
+  const objs=pos.map(j=>P.steps[j]);
+  if(zirkel){if(objs.length<2)return null;return {pos,order:[objs[1],objs[0],...objs.slice(2)]};}
+  const a=objs.filter(o=>o.id===cur.id),rest=objs.filter(o=>o.id!==cur.id);if(!rest.length)return null;
+  const nid=rest[0].id;return {pos,order:[...rest.filter(o=>o.id===nid),...a,...rest.filter(o=>o.id!==nid)]};}
+function canLater(){return !!laterPlan();}
+function doLater(){const pl=laterPlan();if(!pl)return;stopTimer();const cur=P.steps[P.i];pl.pos.forEach((j,k)=>P.steps[j]=pl.order[k]);
+  // Stationsnummern neu zählen
+  const cnt={};let last=null,n=-1;for(const s of P.steps){if(s.k!=='ex')continue;if(P.mode==='zirkel'){cnt[s.r]=(cnt[s.r]||0);s.st=cnt[s.r]++;}else{if(s.id!==last){n++;last=s.id;}s.st=n;}}
+  toast((EX[cur.id]?EX[cur.id].n:'Übung')+' kommt später');renderStep();}
 function skipAsk(id){
   openSheet(`<h3>${esc(EX[id].n)}</h3><div class="small" style="margin:6px 0 16px">Was möchtest du überspringen?</div>
-    <div class="col"><button class="btn pri" id="k1">Übung heute ganz weglassen</button><button class="btn ghost" id="k2">Nur diesen Satz</button><button class="btn ghost" id="k3">Doch machen</button></div>`,sh=>{
+    <div class="col">${canLater()?`<button class="btn pri" id="k0">Später machen, erst die nächste Übung</button>`:''}<button class="btn ${canLater()?'ghost':'pri'}" id="k1">Übung heute ganz weglassen</button><button class="btn ghost" id="k2">Nur diesen Satz</button><button class="btn ghost" id="k3">Doch machen</button></div>`,sh=>{
+    const k0=$('#k0',sh);if(k0)k0.onclick=()=>{closeSheet();doLater();};
     $('#k1',sh).onclick=()=>{closeSheet();dropEx(id);};$('#k2',sh).onclick=()=>{closeSheet();next();};$('#k3',sh).onclick=closeSheet;});
 }
 function quitAsk(){
@@ -721,6 +754,7 @@ function stepEx(st){
     <div class="pl-media" id="plm">${media}${v?`<button class="pl-vbtn" id="vt">${P.media==='v'?I.fig+' Animation':I.video+' Video'}</button>`:''}</div>
     <div class="pl-name">${esc(x.n)}</div>
     <div class="pl-sub">${doseChips(id).map(c=>`<span>${esc(c)}</span>`).join('')}${flag&&flag.hard?`<span class="g">Schwerer: ${esc(x.p)}</span>`:''}${(()=>{const pr=progressOf(id);if(!pr||(P.buf[id]&&P.buf[id].sets.length))return '';return pr.kg!=null?`<span class="up">${I.star} Steigern: ${pr.kg} kg</span>`:`<span class="up">${I.star} Steigern: ${esc(x.p)}</span>`;})()}</div>
+    <button class="pl-note ${noteOf(id)?'':'empty'}" id="ntb">${I.note}<span>${noteOf(id)?esc(noteOf(id)):'Notiz hinzufügen'}</span></button>
     <div class="pl-cues">${x.c.map(c=>`<div>· ${esc(c)}</div>`).join('')}${x.e?`<div class="pl-warn">Achtung: ${esc(x.e)}</div>`:''}</div>
     <div class="pl-tools"><button class="th up ${rateOf(id)===1?'on':''}" data-rate="1" data-id="${id}">${I.up}</button><button class="th down ${rateOf(id)===-1?'on':''}" data-rate="-1" data-id="${id}">${I.down}</button><button id="swp">${I.swap} Tauschen</button><button id="skp">${I.skip} Überspringen</button><button id="inf">${I.info}</button></div>`,
    (time?`<div class="timer"><button class="iconbtn" id="tm">−</button><div class="tring" id="tr">${ringT(1)}<b id="tv">${mmss(P.val)}</b></div><button class="iconbtn" id="tp">+</button>${x.side?'<div class="tside" id="tsd">Seite 1</div>':''}</div>`
@@ -734,6 +768,7 @@ function stepEx(st){
   const vt=$('#vt');if(vt)vt.onclick=()=>{P.media=P.media==='v'?'fig':'v';const m=$('#plm');const f=m.querySelector('.fig');if(f)FIG.unmount(f);
     vidStop();m.innerHTML=(P.media==='v'?vidBox(v.v):`<div class="fig" data-fig="${id}" data-aspect="1.3"></div>`)+`<button class="pl-vbtn" id="vt">${P.media==='v'?I.fig+' Animation':I.video+' Video'}</button>`;mountAll(m);if(P.media==='v')vidMount(m,v.v,v.alt);$('#vt').onclick=vt.onclick;};
   $('#inf').onclick=()=>exDetail(id);
+  $('#ntb').onclick=()=>noteSheet(id,()=>{const n=$('#ntb');if(n){n.classList.toggle('empty',!noteOf(id));$('span',n).textContent=noteOf(id)||'Notiz hinzufügen';}});
   $('#skp').onclick=()=>skipAsk(id);
   $('#swp').onclick=()=>swapSheet(st.slot,()=>{const nid=S.plan.sel[st.slot];P.steps.forEach(s=>{if(s.k==='ex'&&s.slot===st.slot)s.id=nid;});P.exIds=P.exIds.map(e=>e===id?nid:e);renderStep();});
   if(!time){
@@ -763,6 +798,7 @@ function stepEx(st){
 }
 function weights(id){const src=id?loadSrc(id):'db';const e=prof().eq;let w=[0];
   if(src==='db')w=w.concat(e.db||[]);else if(src==='kb')w=w.concat(e.kb||[]);else if(src==='bb'){for(let k=20;k<=(e.bb||0);k+=5)w.push(k);}
+  else if(src==='cable')w=w.concat([5,7.5,10,12.5,15,17.5,20,22.5,25,27.5,30,35,40,45,50]);
   else if(src==='lm'){const mx=Math.max(0,(e.bb||0)-20);w=w.concat([2.5,5,7.5,10,12.5,15,17.5,20,25,30,35,40].filter(k=>k<=mx));}
   return [...new Set(w)].sort((a,b)=>a-b);}
 function fitKg(kg,id){if(kg==null)return kg;const w=weights(id);let best=w[0];for(const x of w)if(x<=kg)best=x;if(best===0&&kg>0&&w.length>1)best=w[1];return best;}
@@ -916,12 +952,13 @@ function custSheet(resume){
         ${list.length?list.map(id=>`<button class="cprow" data-pid="${id}"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.4"></div><div class="t"><b>${esc(EX[id].n)}</b><span>${esc(EX[id].pat||'')}${MG[id].r==='isolation'?' · Isolation':''}</span></div></button>`).join('')
           :`<div class="small" style="padding:8px 2px">Mit deiner Ausrüstung gibt es hier keine weitere Übung.</div>`}</div>`;};
     const row=(id,i)=>`<div class="crow ${st.pick&&st.pick.i===i?'act':''}"><div class="cmain" data-cx="${id}"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.4"></div><div class="t"><b>${i+1}. ${esc(EX[id].n)}</b><span>${esc(grpLabel(b.of[i]))} · ${b.R} × ${esc(EX[id].tgt)}</span></div></div>
+      <div class="cmv"><button data-cmv="${i}" data-dir="-1" ${i===0?'disabled':''} aria-label="Nach oben">${I.arrup}</button><button data-cmv="${i}" data-dir="1" ${i===b.ex.length-1?'disabled':''} aria-label="Nach unten">${I.arrdn}</button></div>
       <button class="cbtn" data-sw="${i}" aria-label="Tauschen">${I.swap}</button>${b.ex.length>1?`<button class="cbtn" data-rm="${i}" aria-label="Entfernen">${I.x}</button>`:''}</div>${st.pick&&st.pick.i===i?picker():''}`;
     openSheet(`<h3>Was willst du heute trainieren?</h3><div class="small" style="margin:4px 0 12px">Muskelgruppen und Dauer selbst wählen. Bizeps läuft beim Rücken mit, Trizeps bei der Brust.</div>
       <div class="gchips">${GROUPS.map(([k,l,sub])=>`<button class="gchip ${st.groups.includes(k)?'on':''}" data-g="${k}"><b>${l}</b><span>${sub||'&nbsp;'}</span><small>${dot(k)}</small></button>`).join('')}</div>
       <h2 style="margin-top:16px">Dauer</h2><div class="segs">${DURS.map(d=>`<button class="${d===st.dur?'on':''}" data-d="${d}">${d}</button>`).join('')}</div>
       ${b.ex.length?`<div class="csum">${b.ex.length} Übungen · ${b.ex.length*b.R} Sätze · ca. ${est} Min</div>${nt}
-        <div class="small" style="margin:2px 0 4px">${I.swap.replace('<svg','<svg style="width:12px;height:12px;vertical-align:-1px"')} tauscht eine Übung gezielt, × nimmt sie raus. Tipp auf die Übung zeigt Video und Technik.</div>
+        <div class="small" style="margin:2px 0 4px">${I.swap.replace('<svg','<svg style="width:12px;height:12px;vertical-align:-1px"')} tauscht eine Übung, × nimmt sie raus, die Pfeile ändern die Reihenfolge. Tipp auf die Übung zeigt Video und Technik.</div>
         <div class="clist">${b.ex.map(row).join('')}</div>
         ${st.pick&&st.pick.i==='add'?picker():''}
         <div class="ctools"><button class="chip" id="cadd">${I.plus.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} Übung hinzufügen</button><button class="chip" id="cshuf">${I.swap.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} ${st.man?'Neu vorschlagen':'Andere Übungen'}</button></div>`
@@ -941,6 +978,7 @@ function custSheet(resume){
       const ca=$('#cadd',sh);if(ca)ca.onclick=()=>{st.pick=st.pick&&st.pick.i==='add'?null:{i:'add',g:sel[0]};draw();
         if(st.pick){const el=$('.cpick',$('#sheet'));if(el)el.scrollIntoView({block:'nearest'});}};
       $$('[data-sw]',sh).forEach(x=>x.onclick=e=>{e.stopPropagation();const i=+x.dataset.sw;st.pick=st.pick&&st.pick.i===i?null:{i,g:b.of[i]};draw();});
+      $$('[data-cmv]',sh).forEach(x=>x.onclick=e=>{e.stopPropagation();const m=man();const i=+x.dataset.cmv,j=i+(+x.dataset.dir);if(j<0||j>=m.ex.length)return;[m.ex[i],m.ex[j]]=[m.ex[j],m.ex[i]];[m.of[i],m.of[j]]=[m.of[j],m.of[i]];st.pick=null;draw();});
       $$('[data-rm]',sh).forEach(x=>x.onclick=e=>{e.stopPropagation();const m=man();const i=+x.dataset.rm;m.ex.splice(i,1);m.of.splice(i,1);st.pick=null;draw();});
       $$('[data-pg]',sh).forEach(x=>x.onclick=()=>{st.pick.g=x.dataset.pg;draw();});
       $$('[data-pcancel]',sh).forEach(x=>x.onclick=()=>{st.pick=null;draw();});
@@ -1159,7 +1197,7 @@ function init(){
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!P.on){const t=ymd(NOW());if(t!==TODAY)renderAll();}});
 }
 window.addEventListener('DOMContentLoaded',init);
-window.__T={logSheet:sid=>logSheet(sid),sessSheet:sid=>sessSheet(sid),buildCustom:(g,d,s)=>buildCustom(g,d,s||0),custSheet:r=>custSheet(r),durSheet:sid=>durSheet(sid),effProf:sid=>effProf(sid),renderHome:()=>renderHome(),renderStep:()=>renderStep(),openSettings:()=>openSettings(),closeSheet:()=>closeSheet(),exDetail:id=>exDetail(id),estMin,S:()=>S,P,LOG:()=>LOG,HISTORY:()=>HISTORY,startSession,startRun,setTab,ensurePlan,SESS:()=>SESS,cfgOf,prefill,suggestion,sessEx,setProfile:p=>{S.profile=p;SESS=sessList();S.plan=null;S.week=null;ensurePlan();},setDay:d=>{TODAY=d;}};
+window.__T={noteSheet:id=>noteSheet(id),doLater:()=>doLater(),canLater:()=>canLater(),logSheet:sid=>logSheet(sid),sessSheet:sid=>sessSheet(sid),buildCustom:(g,d,s)=>buildCustom(g,d,s||0),custSheet:r=>custSheet(r),durSheet:sid=>durSheet(sid),effProf:sid=>effProf(sid),renderHome:()=>renderHome(),renderStep:()=>renderStep(),openSettings:()=>openSettings(),closeSheet:()=>closeSheet(),exDetail:id=>exDetail(id),estMin,S:()=>S,P,LOG:()=>LOG,HISTORY:()=>HISTORY,startSession,startRun,setTab,ensurePlan,SESS:()=>SESS,cfgOf,prefill,suggestion,sessEx,setProfile:p=>{S.profile=p;SESS=sessList();S.plan=null;S.week=null;ensurePlan();},setDay:d=>{TODAY=d;}};
 })();
 
 // iOS 26: nach dem Schliessen der Tastatur bleibt der Viewport verschoben, deshalb zuruecksetzen
