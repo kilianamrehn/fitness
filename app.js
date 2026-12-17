@@ -204,10 +204,10 @@ function swapSlot(slot,id){S.plan.sel[slot]=id;S.plan.user[slot]=true;save();}
 const doneWk=()=>S.done[WK]||(S.done[WK]={});
 /* Zusatztrainings: Einheiten über den Wochenplan hinaus (doppelt gemacht, eigenes Training ohne Ersatz) zählen mit (S.extra[Woche]) */
 function extraWk(k){return ((S.extra||{})[k||WK])||0;}
-function weekCount(k){k=k||WK;return Object.keys(S.done[k]||{}).length+extraWk(k);}
+function weekCount(k){k=k||WK;return Object.keys(S.done[k]||{}).filter(id=>!isRun(id)).length+extraWk(k);}
 function addExtra(){S.extra=S.extra||{};S.extra[WK]=extraWk()+1;HISTORY[WK]=weekCount();save();}
 function markDone(sid){doneWk()[sid]=TODAY;HISTORY[WK]=weekCount();save();}
-function markDoneOn(sid,d){const k=wkKey(parseYmd(d));const w=S.done[k]||(S.done[k]={});w[sid]=d;HISTORY[k]=Object.keys(w).length+extraWk(k);save();}
+function markDoneOn(sid,d){const k=wkKey(parseYmd(d));const w=S.done[k]||(S.done[k]={});w[sid]=d;HISTORY[k]=weekCount(k);save();}
 function unmarkDone(sid){const w=doneWk();const d=w[sid];if(!d)return;delete w[sid];HISTORY[WK]=weekCount();
   const i=(S.sessions||[]).map((x,j)=>x.sid===sid&&x.d===d&&x.manual?j:-1).filter(j=>j>=0).pop();if(i!=null&&i>=0)S.sessions.splice(i,1);save();}
 function logSheet(sid,back){
@@ -451,7 +451,7 @@ function sessCard(sid,sug){
 }
 function renderHome(){
   ensurePlan();
-  const d=NOW();const dn=doneWk();const xtra=extraWk();const cnt=SESS.filter(s=>dn[s.id]).length+xtra;const tot=SESS.length,goal=goalOf();
+  const d=NOW();const dn=doneWk();const xtra=extraWk();const cnt=SESS.filter(s=>!s.run&&dn[s.id]).length+xtra;const tot=SESS.filter(s=>!s.run).length,goal=goalOf();
   const dateStr=d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
   const sug=suggestion();
   let main='';
@@ -643,7 +643,7 @@ function openSettings(){
    <div class="setrow"><div><b>Sicherung</b><span>Als Datei sichern oder laden.</span></div><div style="display:flex;gap:6px"><button class="chip" id="exp">Sichern</button><button class="chip" id="imp">Laden</button></div></div>
    <input type="file" id="impf" accept="application/json,.json" style="display:none">
    ${isStandalone()?'':`<h2 class="setgrp">App</h2><div class="setrow"><div><b>Als App installieren</b><span>Startet wie eine App, ohne Browser.</span></div><button class="chip" id="inst">Anleitung</button></div>`}
-   <div class="small" style="margin-top:10px">Version 5.13.2</div>`,
+   <div class="small" style="margin-top:10px">Version 5.13.3</div>`,
   sh=>{
     $$('[data-set]',sh).forEach(b=>b.onclick=()=>{let v=b.dataset.val;if(v==='true')v=true;else if(v==='false')v=false;else if(!isNaN(+v))v=+v;S.settings[b.dataset.set]=v;save();openSettings();renderHome();});
     $('#plan',sh).onclick=()=>{closeSheet();showWizard(true);};
