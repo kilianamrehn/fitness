@@ -58,7 +58,13 @@ function cfgOf(p){const m={10:{stations:4,rounds:2,warm:false},15:{stations:4,ro
 /* Dauer: aus den geplanten Übungen geschätzt (ca. 3 s pro Wiederholung, 10 s Einrichten pro Satz, Pausen, Aufwärmen),
    danach mit der eigenen gemessenen Zeit kalibriert (Median der letzten 5 vollen Einheiten). */
 /* Dauer nur für heute (Startkarte) bzw. eigenes Training: effektives Profil je Einheit */
-function effProf(sid){const p=prof();if(sid==='CUST'&&S.custom)return {...p,dur:S.custom.dur};const o=S.dayDur;if(o&&o.d===TODAY&&o.sid===sid)return {...p,dur:o.dur};return p;}
+function effProf(sid){const p=prof();if(sid==='CUST'&&S.custom)return {...p,dur:S.custom.dur};const o=S.dayDur;if(o&&o.d===TODAY&&o.sid===sid)return {...p,dur:o.dur};const mp=isMP(sid)&&mpOf(sid);if(mp)return {...p,dur:mp.dur};return p;}
+/* Eigene, gespeicherte Pläne (S.myPlans) und Woche aus eigenen Plänen (S.myWeek) */
+const isMP=sid=>/^MP_/.test(sid||'');
+function myPlans(){return S.myPlans||(S.myPlans=[]);}
+function planById(pid){return myPlans().find(x=>x.id===pid)||null;}
+function mpOf(sid){if(!isMP(sid))return null;return planById(sid.split('_')[1]);}
+function myWeekOn(){const w=S.myWeek;return !!(w&&w.on&&(w.ids||[]).some(planById));}
 function rawEst(sid){const c=cfgOf(effProf(sid));const R=c.rounds;let ex=[];try{ex=sessEx(sid);}catch(e){}
   if(!ex.length)return prof().dur*60*c.rounds/c.auto;
   let t=(S.settings.warm&&c.warm)?120:0;
@@ -75,6 +81,8 @@ function sessList(){const p=prof(),c=cfgOf(p);const seen={};
     return {...t,id,name:t.name+(seen[k]>1?' ('+seen[k]+'.)':'')};});
   SESS_ALL=full; // alle Stationen der Vorlage: Plan deckt auch längere Tage ab
   const out=full.map(t=>({...t,st:t.st.slice(0,c.stations)}));
+  if(myWeekOn()){out.length=0;const seenP={};for(const pid of S.myWeek.ids){const pl=planById(pid);if(!pl)continue;seenP[pid]=(seenP[pid]||0)+1;
+      out.push({id:'MP_'+pid+(seenP[pid]>1?'_'+seenP[pid]:''),name:pl.name+(seenP[pid]>1?' ('+seenP[pid]+'.)':''),sub:pl.groups.map(grpLabel).join(' · '),reg:regOfGroups(pl.groups),my:pid,st:[]});}}
   if(p.cardio&&p.cardio!=='none'){for(let i=0;i<(p.cardioN||1);i++)out.push({id:i?'RUN2':'RUN',name:CARDIO[p.cardio].label+(i?' 2':''),run:true,ctype:p.cardio});}
   return out;}
 const isRun=sid=>/^RUN/.test(sid);
@@ -171,12 +179,14 @@ function ensurePlan(){
 function sessObj(sid){if(sid==='CUST')return custObj();return SESS.find(x=>x.id===sid);}
 function stationsOf(sid){return cfgOf(effProf(sid)).stations;}
 function sessEx(sid){if(sid==='CUST')return (S.custom&&S.custom.ex||[]).map((id,i)=>({slot:'CUST.'+i,pool:null,label:grpLabel(S.custom.of&&S.custom.of[i]),id}));
+  if(isMP(sid)){const pl=mpOf(sid);return pl?pl.ex.map((id,i)=>({slot:sid+'.'+i,pool:null,label:grpLabel(pl.of[i]),id})).filter(e=>EX[e.id]):[];}
   const s=(SESS_ALL.find(x=>x.id===sid))||SESS.find(x=>x.id===sid);const l=s.st.slice(0,stationsOf(sid)).map(([k,pool,label])=>({slot:sid+'.'+k,pool,label,id:S.plan.sel[sid+'.'+k]})).filter(e=>e.id);
   const o=S.ord&&S.ord[sid];if(o&&o.length){const ix=e=>{const i=o.indexOf(e.slot);return i<0?999:i;};l.forEach((e,i)=>e._i=i);l.sort((a,b)=>ix(a)-ix(b)||a._i-b._i);}return l;}
-function moveSlot(sid,slot,dir){const l=sessEx(sid).map(e=>e.slot);const i=l.indexOf(slot),j=i+dir;if(i<0||j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];
+function moveSlot(sid,slot,dir){if(isMP(sid)){const pl=mpOf(sid);if(!pl)return;const i=+slot.split('.')[1],j=i+dir;if(j<0||j>=pl.ex.length)return;[pl.ex[i],pl.ex[j]]=[pl.ex[j],pl.ex[i]];[pl.of[i],pl.of[j]]=[pl.of[j],pl.of[i]];save();return;}
+  const l=sessEx(sid).map(e=>e.slot);const i=l.indexOf(slot),j=i+dir;if(i<0||j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];
   const full=((SESS_ALL.find(x=>x.id===sid))||SESS.find(x=>x.id===sid)).st.map(([k])=>sid+'.'+k);S.ord=S.ord||{};S.ord[sid]=l.concat(full.filter(k=>!l.includes(k)));save();}
 function slotOfId(id){for(const k in S.plan.sel)if(S.plan.sel[k]===id)return k;return null;}
-function slotLabel(slot){const [sid,k]=slot.split('.');if(sid==='CUST')return 'Eigenes Training';const s=SESS_ALL.find(x=>x.id===sid)||SESS.find(x=>x.id===sid);if(!s)return '';const st=s.st.find(x=>x[0]===k);return st?`${s.name} · ${st[2]}`:s.name;}
+function slotLabel(slot){const [sid,k]=slot.split('.');if(sid==='CUST')return 'Eigenes Training';if(isMP(sid)){const pl=mpOf(sid);return pl?pl.name:'';}const s=SESS_ALL.find(x=>x.id===sid)||SESS.find(x=>x.id===sid);if(!s)return '';const st=s.st.find(x=>x[0]===k);return st?`${s.name} · ${st[2]}`:s.name;}
 function swapSlot(slot,id){S.plan.sel[slot]=id;S.plan.user[slot]=true;save();}
 
 /* ---------------- Woche ---------------- */
@@ -206,7 +216,7 @@ function logSheet(sid,back){
 function lastStrengthDate(){let best=null;for(const wk in S.done)for(const sid in S.done[wk]){if(isRun(sid))continue;const d=S.done[wk][sid];if(!best||d>best)best=d;}return best;}
 function suggestion(){
   const dn=doneWk();const yest=ymd(new Date(NOW().getTime()-DAY));
-  const doneToday=Object.entries(dn).filter(([,d])=>d===TODAY).map(([s])=>s);
+  const doneToday=Object.entries(dn).filter(([,d])=>d===TODAY).map(([s])=>s).filter(s=>SESS.some(x=>x.id===s));
   const openS=SESS.filter(s=>!s.run&&!dn[s.id]).map(s=>s.id);
   const openR=SESS.filter(s=>s.run&&!dn[s.id]).map(s=>s.id);
   const runOpen=openR.length>0;
@@ -431,7 +441,7 @@ function renderHome(){
   let main='';
   if(sug.kind==='complete'){main=`<div class="next donecard"><div class="lbl" style="color:#d8ecd0">Woche komplett</div><div class="ttl">Alles erledigt.</div><div class="sub" style="color:#d8ecd0">Nächste Woche geht es weiter. Wer mag, macht eine Einheit nochmal.</div></div>`;}
   else if(sug.kind==='today'){
-    main=`<div class="next donecard"><div class="lbl" style="color:#d8ecd0">Heute erledigt</div><div class="ttl">${sug.done.map(s=>esc(SESS.find(x=>x.id===s).name)).join(' + ')} ${I.check.replace('<svg','<svg style="width:26px;height:26px;vertical-align:-3px"')}</div><div class="sub" style="color:#d8ecd0">${sug.next?'Als Nächstes: '+esc(SESS.find(x=>x.id===sug.next).name)+', am besten morgen.':'Woche fast geschafft.'}</div></div>`;
+    main=`<div class="next donecard"><div class="lbl" style="color:#d8ecd0">Heute erledigt</div><div class="ttl">${sug.done.map(s=>{const x=SESS.find(z=>z.id===s)||(isMP(s)&&mpOf(s));return esc(x?x.name:'Training');}).join(' + ')} ${I.check.replace('<svg','<svg style="width:26px;height:26px;vertical-align:-3px"')}</div><div class="sub" style="color:#d8ecd0">${sug.next?'Als Nächstes: '+esc(SESS.find(x=>x.id===sug.next).name)+', am besten morgen.':'Woche fast geschafft.'}</div></div>`;
   }else main=sessCard(sug.sid,sug);
   const b=curBlock()+1, wib=weekInBlock();
   $('#v-home').innerHTML=`
@@ -446,10 +456,12 @@ function renderHome(){
      if(s.run){const x=EX[runIdOf(s.id)];const cd=CARDIO[s.ctype]||CARDIO.run;return `<button class="srow ${done?'done':''}" data-sess="${s.id}"><div class="minis"><div class="mini" data-fig="${cd.fig}" ${cd.nodb?'data-nodb="1"':''} data-aspect="1" data-still="0.3"></div></div><div class="t"><b>${esc(s.name)}</b><span>${esc(x.n)} · ${esc(x.tgt)}</span></div><div class="ok">${I.check}</div></button>`;}
      const ex=sessEx(s.id);return `<button class="srow ${done?'done':''}" data-sess="${s.id}"><div class="minis">${ex.map(e=>`<div class="mini" data-fig="${e.id}" data-aspect="1" data-still="0.35"></div>`).join('')}</div><div class="t"><b>${esc(s.name)}</b><span>${done?'Erledigt '+fmtD(done):esc(ex.map(e=>EX[e.id].n).join(', '))}</span></div><div class="ok">${I.check}</div></button>`;}).join('')}</div>
    <button class="custbtn" id="custb">${I.plus}<div><b>Eigenes Training</b><span>Muskelgruppen und Dauer selbst wählen</span></div></button>
-   <div class="blockinfo">Block ${b} · Woche ${wib} von 4. ${wib<4?`Neue Übungsauswahl in ${5-wib} ${5-wib===1?'Woche':'Wochen'}.`:'Nächste Woche neue Übungsauswahl.'} Daumen runter wirkt ab nächster Woche, Tauschen sofort.</div>`;
+   ${myPlans().length?`<button class="custbtn sec" id="plansb">${I.note}<div><b>Meine Pläne</b><span>${myPlans().length} gespeichert${myWeekOn()?' · bestimmen deine Woche':''}</span></div></button>`:''}
+   ${myWeekOn()?`<div class="blockinfo">Deine Woche besteht aus deinen eigenen Plänen. Ändern unter „Meine Pläne“.</div>`:`<div class="blockinfo">Block ${b} · Woche ${wib} von 4. ${wib<4?`Neue Übungsauswahl in ${5-wib} ${5-wib===1?'Woche':'Wochen'}.`:'Nächste Woche neue Übungsauswahl.'} Daumen runter wirkt ab nächster Woche, Tauschen sofort.</div>`}`;
   mountAll($('#v-home'));
   $('#gear').onclick=openSettings;
   $('#custb').onclick=()=>custSheet(CST&&CST.d===TODAY);
+  const pb=$('#plansb');if(pb)pb.onclick=()=>plansSheet();
   $$('#v-home [data-dur]').forEach(b=>b.onclick=()=>durSheet(b.dataset.dur));
   $$('#v-home [data-start]').forEach(b=>b.onclick=()=>{audio();isRun(b.dataset.start)?startRun(b.dataset.start):startSession(b.dataset.start,false);});
   $$('#v-home [data-short]').forEach(b=>b.onclick=()=>{audio();startSession(b.dataset.short,true);});
@@ -479,8 +491,10 @@ function sessSheet(sid){
    <div class="excard" data-exd="${bonus.id}"><div class="fig" data-fig="${bonus.id}" data-aspect="1"></div><div class="t"><b>${esc(EX[bonus.id].n)}</b><span>2 Runden am Ende, wenn du Lust hast</span></div></div>`:''}
    <div class="btnrow" style="margin-top:16px"><button class="btn pri" id="go">${I.play} ${done?'Nochmal':'Start'}</button><button class="btn ghost" id="gos" style="flex:0 0 auto;padding:0 16px">Express</button></div>
    <div class="small" style="margin-top:8px">Express: nur 1 Runde, etwa ${Math.max(4,Math.round(stationsOf(sid)*1.2))} Minuten, ohne Aufwärmen. Zählt trotzdem für die Woche.</div>
+   ${isMP(sid)?`<button class="linkbtn" id="mped">Plan bearbeiten</button>`:''}
    ${done?`<button class="linkbtn" id="undo">Doch nicht erledigt? Zurücksetzen</button>`:`<button class="linkbtn" id="logb">Schon gemacht? Nachtragen</button>`}`,
   sh=>{bindRate(sh,()=>{sessSheet(sid);renderHome();});
+    const me=$('#mped',sh);if(me)me.onclick=()=>{custSheet(false,{planId:s.my});};
     $$('[data-exd]',sh).forEach(c=>c.onclick=e=>{if(e.target.closest('button'))return;exDetail(c.dataset.exd);});
     $$('[data-swap]',sh).forEach(b=>b.onclick=e=>{e.stopPropagation();swapSheet(b.dataset.swap,()=>{sessSheet(sid);renderHome();});});
     $$('[data-mv]',sh).forEach(b=>b.onclick=e=>{e.stopPropagation();const y=sh.scrollTop;moveSlot(sid,b.dataset.mv,+b.dataset.dir);sessSheet(sid);$('#sheet').scrollTop=y;renderHome();});
@@ -488,7 +502,16 @@ function sessSheet(sid){
     $('#gos',sh).onclick=()=>{audio();closeSheet();startSession(sid,true);};
     const lb=$('#logb',sh);if(lb)lb.onclick=()=>logSheet(sid);const ud=$('#undo',sh);if(ud)ud.onclick=()=>{unmarkDone(sid);toast('Zurückgesetzt.');closeSheet();renderAll();};});
 }
+/* Slot ohne Pool (Eigenes Training, eigener Plan): Liste gehört zu S.custom bzw. zum Plan */
+function freeList(slot){const [sid,k]=slot.split('.');if(sid==='CUST')return S.custom?{ex:S.custom.ex,of:S.custom.of,i:+k}:null;const pl=mpOf(sid);return pl?{ex:pl.ex,of:pl.of,i:+k}:null;}
+function slotId(slot){const f=freeList(slot);if(f)return f.ex[f.i];return S.plan.sel[slot];}
+function freeSwapSheet(slot,after){const f=freeList(slot);if(!f)return;const cur=f.ex[f.i],g=f.of[f.i]||(MG[cur]&&MG[cur].p[0])||'brust';
+  const ids=custPickList(g,f.ex,f.i).filter(id=>id!==cur);
+  openSheet(`<div class="pat">Tauschen · ${esc(slotLabel(slot))}</div><h3>Statt ${esc(EX[cur].n)}</h3><div class="small" style="margin:6px 0 14px">Gleiche Muskelgruppe (${esc(grpLabel(g))}). ${isMP(slot.split('.')[0])?'Wird im Plan gespeichert.':'Gilt für dieses Training.'}</div>
+   <div class="altlist">${ids.map(id=>`<button class="excard" data-pick="${id}"><div class="fig" data-fig="${id}" data-aspect="1"></div><div class="t"><b>${esc(EX[id].n)}</b><span>${esc(EX[id].pat||'')}${MG[id].r==='isolation'?' · Isolation':''}</span></div></button>`).join('')||'<div class="small">Mit deiner Ausrüstung gibt es hier keine weitere Übung.</div>'}</div>`,
+  sh=>{$$('[data-pick]',sh).forEach(b=>b.onclick=()=>{f.ex[f.i]=b.dataset.pick;save();toast('Getauscht: '+EX[b.dataset.pick].n);closeSheet();setTimeout(()=>after&&after(),320);});});}
 function swapSheet(slot,after){
+  if(freeList(slot))return freeSwapSheet(slot,after);
   const pool=slotsAll().find(s=>s.slot===slot).pool;const cur=S.plan.sel[slot];
   const others=new Set(Object.entries(S.plan.sel).filter(([k])=>k!==slot).map(([,v])=>v));
   const ids=poolIds(pool,slot.split('.')[1]).filter(id=>id!==cur);
@@ -758,7 +781,7 @@ function stepEx(st){
     <div class="pl-cues">${x.c.map(c=>`<div>· ${esc(c)}</div>`).join('')}${x.e?`<div class="pl-warn">Achtung: ${esc(x.e)}</div>`:''}</div>
     <div class="pl-tools"><button class="th up ${rateOf(id)===1?'on':''}" data-rate="1" data-id="${id}">${I.up}</button><button class="th down ${rateOf(id)===-1?'on':''}" data-rate="-1" data-id="${id}">${I.down}</button><button id="swp">${I.swap} Tauschen</button><button id="skp">${I.skip} Überspringen</button><button id="inf">${I.info}</button></div>`,
    (time?`<div class="timer"><button class="iconbtn" id="tm">−</button><div class="tring" id="tr">${ringT(1)}<b id="tv">${mmss(P.val)}</b></div><button class="iconbtn" id="tp">+</button>${x.side?'<div class="tside" id="tsd">Seite 1</div>':''}</div>`
-         :`${loadSrc(id)?`<div class="kgrow" id="kgrow"><span class="kgl">${loadSrc(id)==='bb'?'kg gesamt':loadSrc(id)==='lm'?'kg':x.n2?'kg je Hantel':'kg'}</span><div class="kgch">${kgChips(weights(id),P.kg)}</div></div>`:''}
+         :`${loadSrc(id)?`<div class="kgrow" id="kgrow"><span class="kgl">${loadSrc(id)==='bb'?'kg gesamt':loadSrc(id)==='smith'?'kg Scheiben':loadSrc(id)==='lm'?'kg':x.n2?'kg je Hantel':'kg'}</span><div class="kgch">${kgChips(weights(id),P.kg)}</div></div>`:''}
            <div class="logger"><div class="step"><button id="vm">−</button><div class="val"><b id="vv">${P.val}</b><span>Wdh${x.side?' / Seite':''}</span></div><button id="vp">+</button></div></div>`)+
     `${setGrid(id,st)}
      <button class="bigbtn" id="done">${time?I.play+' Start':I.check+' Satz fertig'}</button>`);
@@ -770,7 +793,7 @@ function stepEx(st){
   $('#inf').onclick=()=>exDetail(id);
   $('#ntb').onclick=()=>noteSheet(id,()=>{const n=$('#ntb');if(n){n.classList.toggle('empty',!noteOf(id));$('span',n).textContent=noteOf(id)||'Notiz hinzufügen';}});
   $('#skp').onclick=()=>skipAsk(id);
-  $('#swp').onclick=()=>swapSheet(st.slot,()=>{const nid=S.plan.sel[st.slot];P.steps.forEach(s=>{if(s.k==='ex'&&s.slot===st.slot)s.id=nid;});P.exIds=P.exIds.map(e=>e===id?nid:e);renderStep();});
+  $('#swp').onclick=()=>swapSheet(st.slot,()=>{const nid=slotId(st.slot);P.steps.forEach(s=>{if(s.k==='ex'&&s.slot===st.slot)s.id=nid;});P.exIds=P.exIds.map(e=>e===id?nid:e);renderStep();});
   if(!time){
     const upd=()=>{$('#vv').textContent=P.val;};
     $('#vm').onclick=()=>{P.val=Math.max(0,P.val-1);upd();};
@@ -798,6 +821,7 @@ function stepEx(st){
 }
 function weights(id){const src=id?loadSrc(id):'db';const e=prof().eq;let w=[0];
   if(src==='db')w=w.concat(e.db||[]);else if(src==='kb')w=w.concat(e.kb||[]);else if(src==='bb'){for(let k=20;k<=(e.bb||0);k+=5)w.push(k);}
+  else if(src==='smith'){for(let k=5;k<=160;k+=5)w.push(k);}
   else if(src==='cable')w=w.concat([5,7.5,10,12.5,15,17.5,20,22.5,25,27.5,30,35,40,45,50]);
   else if(src==='lm'){const mx=Math.max(0,(e.bb||0)-20);w=w.concat([2.5,5,7.5,10,12.5,15,17.5,20,25,30,35,40].filter(k=>k<=mx));}
   return [...new Set(w)].sort((a,b)=>a-b);}
@@ -931,16 +955,19 @@ function custPickList(g,ex,skip){
   const used=new Set(ex);
   return custCands(g,used).filter(id=>(MG[id].f[g]||0)>0).sort((a,b)=>{const ra=MG[a].r==='compound'?0:MG[a].r==='prehab'?2:1,rb=MG[b].r==='compound'?0:MG[b].r==='prehab'?2:1;
     return ra-rb||(MG[b].f[g]||0)-(MG[a].f[g]||0)||EX[a].n.localeCompare(EX[b].n,'de');});}
-function custSheet(resume){
+function custSheet(resume,opt){
   const pref=S.custPref||{groups:['brust','ruecken'],dur:prof().dur||30,seed:0};
-  const st=(resume&&CST&&CST.d===TODAY)?CST:{d:TODAY,groups:pref.groups.slice(),dur:pref.dur,seed:pref.seed||0,repl:null,man:null,pick:null};
+  const lp=opt&&opt.planId?planById(opt.planId):null;
+  const st=lp?{d:TODAY,groups:lp.groups.slice(),dur:lp.dur,seed:0,repl:null,man:{ex:lp.ex.filter(id=>EX[id]),of:lp.of.filter((g,i)=>EX[lp.ex[i]])},pick:null,planId:lp.id,name:lp.name,inWeek:!!(opt&&opt.inWeek)}
+    :(resume&&CST&&CST.d===TODAY)?CST:{d:TODAY,groups:pref.groups.slice(),dur:pref.dur,seed:pref.seed||0,repl:null,man:null,pick:null};
   CST=st;
   const draw=()=>{
     const sh=$('#sheet');const y=sh.classList.contains('on')?sh.scrollTop:0;
     const b=buildCustom(st.groups,st.dur,st.seed);
     if(st.man){b.ex=st.man.ex.slice();b.of=st.man.of.slice();b.notes=b.notes.filter(n=>n.k==='recent');}
     const prevC=S.custom;S.custom={d:TODAY,groups:st.groups,dur:st.dur,ex:b.ex,of:b.of};const est=b.ex.length?estMin(null,'CUST'):0;S.custom=prevC;
-    const rc=custReplaceCand(st.groups);if(st.repl===null&&rc)st.repl=rc.def;
+    const mpOpen=st.planId&&myWeekOn()?SESS.find(x=>x.my===st.planId&&!doneWk()[x.id]):null;
+    const rc=mpOpen?null:custReplaceCand(st.groups);if(st.repl===null&&rc)st.repl=rc.def;
     if(st.man&&b.ex.length&&est<st.dur*0.8)b.notes.unshift({k:'manshort',est});
     const dot=g=>{const d=daysAgo(grpLast(g));return d<=1?`<i class="gdot warn" title="kürzlich trainiert"></i><em>${d===0?'heute':'gestern'}</em>`:d===2?`<i class="gdot"></i><em>vor 2 Tagen</em>`:'';};
     const nt=b.notes.map(n=>n.k==='manshort'?`<div class="cnote">Deine Liste füllt etwa ${n.est} von ${st.dur} Minuten. Für mehr: Übung hinzufügen oder neu vorschlagen lassen.</div>`:n.k==='short'?`<div class="cnote">Mit dieser Auswahl passen sinnvoll ${n.n} Übungen, die Einheit wird kürzer. ${GROUPS.filter(x=>!st.groups.includes(x[0])).slice(0,2).map(x=>`<button class="chip mini" data-addg="${x[0]}">+ ${x[1]}</button>`).join(' ')}</div>`
@@ -954,7 +981,9 @@ function custSheet(resume){
     const row=(id,i)=>`<div class="crow ${st.pick&&st.pick.i===i?'act':''}"><div class="cmain" data-cx="${id}"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.4"></div><div class="t"><b>${i+1}. ${esc(EX[id].n)}</b><span>${esc(grpLabel(b.of[i]))} · ${b.R} × ${esc(EX[id].tgt)}</span></div></div>
       <div class="cmv"><button data-cmv="${i}" data-dir="-1" ${i===0?'disabled':''} aria-label="Nach oben">${I.arrup}</button><button data-cmv="${i}" data-dir="1" ${i===b.ex.length-1?'disabled':''} aria-label="Nach unten">${I.arrdn}</button></div>
       <button class="cbtn" data-sw="${i}" aria-label="Tauschen">${I.swap}</button>${b.ex.length>1?`<button class="cbtn" data-rm="${i}" aria-label="Entfernen">${I.x}</button>`:''}</div>${st.pick&&st.pick.i===i?picker():''}`;
-    openSheet(`<h3>Was willst du heute trainieren?</h3><div class="small" style="margin:4px 0 12px">Muskelgruppen und Dauer selbst wählen. Bizeps läuft beim Rücken mit, Trizeps bei der Brust.</div>
+    const pl=st.planId?planById(st.planId):null;
+    openSheet(`${pl?`<div class="pat">Eigener Plan</div><h3>${esc(pl.name)}</h3><div class="small" style="margin:4px 0 12px">Gruppen, Dauer und Übungen ändern, dann speichern.${myWeekOn()&&S.myWeek.ids.includes(pl.id)?' Der Plan ist Teil deiner Woche, Änderungen gelten dort sofort.':''}</div>`
+      :`<h3>Was willst du heute trainieren?</h3><div class="small" style="margin:4px 0 12px">Muskelgruppen und Dauer selbst wählen. Bizeps läuft beim Rücken mit, Trizeps bei der Brust.</div>`}
       <div class="gchips">${GROUPS.map(([k,l,sub])=>`<button class="gchip ${st.groups.includes(k)?'on':''}" data-g="${k}"><b>${l}</b><span>${sub||'&nbsp;'}</span><small>${dot(k)}</small></button>`).join('')}</div>
       <h2 style="margin-top:16px">Dauer</h2><div class="segs">${DURS.map(d=>`<button class="${d===st.dur?'on':''}" data-d="${d}">${d}</button>`).join('')}</div>
       ${b.ex.length?`<div class="csum">${b.ex.length} Übungen · ${b.ex.length*b.R} Sätze · ca. ${est} Min</div>${nt}
@@ -963,8 +992,9 @@ function custSheet(resume){
         ${st.pick&&st.pick.i==='add'?picker():''}
         <div class="ctools"><button class="chip" id="cadd">${I.plus.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} Übung hinzufügen</button><button class="chip" id="cshuf">${I.swap.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} ${st.man?'Neu vorschlagen':'Andere Übungen'}</button></div>`
         :`<div class="cnote" style="margin-top:14px">${st.groups.length?'Für diese Auswahl passt mit deiner Ausrüstung keine Übung. Trag in den Einstellungen mehr Ausrüstung ein oder wähle eine andere Gruppe.':'Wähle mindestens eine Muskelgruppe.'}</div>`}
-      ${rc&&b.ex.length?`<label class="crepl"><input type="checkbox" id="crep" ${st.repl?'checked':''}><span>Ersetzt <b>${esc(rc.name)}</b> in deinem Wochenplan</span></label>`:''}
-      <div class="btnrow" style="margin-top:14px"><button class="btn pri" id="cgo" ${b.ex.length?'':'disabled'}>${I.play} Start</button></div>
+      ${mpOpen&&b.ex.length?`<div class="cnote">Zählt in deiner Woche als <b>${esc(mpOpen.name)}</b>.</div>`:rc&&b.ex.length?`<label class="crepl"><input type="checkbox" id="crep" ${st.repl?'checked':''}><span>Ersetzt <b>${esc(rc.name)}</b> in deinem Wochenplan</span></label>`:''}
+      <div class="btnrow" style="margin-top:14px"><button class="btn pri" id="cgo" ${b.ex.length?'':'disabled'}>${I.play} Start</button><button class="btn ghost" id="csave" style="flex:0 0 auto;padding:0 14px" ${b.ex.length?'':'disabled'}>${pl?'Speichern':'Als Plan speichern'}</button></div>
+      <div class="csave" id="csavebox" hidden><label for="cname">Name des Plans</label><div class="crow2"><input id="cname" maxlength="30" placeholder="z. B. Push, Oberkörper, Studio A" value="${esc(st.name||'')}"><button class="btn pri" id="csok">Speichern</button></div>${pl?`<button class="linkbtn" id="csnew">Als neuen Plan speichern</button>`:''}</div>
       <div class="small" style="margin-top:10px">Ob Ganzkörper oder einzelne Muskelgruppen: Bei gleicher Satzzahl pro Woche wachsen Kraft und Muskeln gleich gut. Wichtig ist, dass jede Gruppe pro Woche genug harte Sätze bekommt.</div>`,
      sh=>{
       const man=()=>{if(!st.man)st.man={ex:b.ex.slice(),of:b.of.slice()};return st.man;};
@@ -986,11 +1016,55 @@ function custSheet(resume){
         if(st.pick.i==='add'){m.ex.push(id);m.of.push(g);}else{m.ex[st.pick.i]=id;m.of[st.pick.i]=g;}
         if(st.pick.i!=='add')st.pick=null;draw();toast(EX[id].n+' ist drin');});
       const cr=$('#crep',sh);if(cr)cr.onchange=()=>{st.repl=cr.checked;};
+      const savePlan=asNew=>{const nm=($('#cname',sh).value||'').trim();if(!nm){$('#cname',sh).focus();toast('Gib dem Plan einen Namen.');return;}
+        const data={name:nm.slice(0,30),groups:st.groups.slice(),dur:st.dur,ex:b.ex.slice(),of:b.of.slice()};
+        let p0=!asNew&&st.planId?planById(st.planId):null;
+        if(p0)Object.assign(p0,data);else{p0={id:Date.now().toString(36),...data};myPlans().push(p0);}
+        st.planId=p0.id;st.name=p0.name;st.man={ex:b.ex.slice(),of:b.of.slice()};save();SESS=sessList();ensurePlan();toast('Plan „'+p0.name+'“ gespeichert');draw();renderHome();};
+      const cs=$('#csave',sh);if(cs)cs.onclick=()=>{const bx=$('#csavebox',sh);if(pl&&bx.hidden&&st.name){savePlan(false);return;}bx.hidden=!bx.hidden;if(!bx.hidden){$('#cname',sh).focus();bx.scrollIntoView({block:'nearest'});}};
+      const ok=$('#csok',sh);if(ok)ok.onclick=()=>savePlan(false);const nw=$('#csnew',sh);if(nw)nw.onclick=()=>savePlan(true);
+      const cn=$('#cname',sh);if(cn)cn.onkeydown=e=>{if(e.key==='Enter')savePlan(false);};
       $$('[data-cx]',sh).forEach(x=>x.onclick=()=>{exDetail(x.dataset.cx);SBACK=()=>custSheet(true);});
       $('#cgo',sh).onclick=()=>{if(!b.ex.length)return;S.custPref={groups:st.groups,dur:st.dur,seed:st.seed};
-        S.custom={d:TODAY,groups:st.groups,dur:st.dur,ex:b.ex,of:b.of,replace:(rc&&st.repl)?rc.sid:null};save();audio();CST=null;closeSheet();startSession('CUST',false);};
+        S.custom={d:TODAY,groups:st.groups,dur:st.dur,ex:b.ex,of:b.of,replace:mpOpen?mpOpen.id:(rc&&st.repl)?rc.sid:null};save();audio();CST=null;closeSheet();startSession('CUST',false);};
       sh.scrollTop=y;});
   };
+  draw();
+}
+/* Meine Pläne: Übersicht, Löschen, Woche aus eigenen Plänen */
+function weekSets(ids){const out={};GROUPS.forEach(([g])=>out[g]=0);
+  for(const pid of ids){const pl=planById(pid);if(!pl)continue;const R=cfgOf({...prof(),dur:pl.dur}).rounds;
+    for(const id of pl.ex){const m=window.MG&&MG[id];if(!m||!EX[id])continue;for(const g in out)out[g]+=R*Math.min(1,m.f[g]||0);}}
+  return out;}
+function plansSheet(){
+  const pls=myPlans();const w=S.myWeek||(S.myWeek={on:false,ids:[]});w.ids=(w.ids||[]).filter(planById);
+  const draw=()=>{const sh=$('#sheet');const y=sh.classList.contains('on')?sh.scrollTop:0;
+    const ws=weekSets(w.ids);
+    const cov=GROUPS.map(([g,l])=>{const n=Math.round(ws[g]);return `<span class="cov ${n<5?'lo':n>=10?'ok':''}"><b>${n}</b>${esc(l)}</span>`;}).join('');
+    openSheet(`<h3>Meine Pläne</h3><div class="small" style="margin:4px 0 12px">Gespeicherte Trainings. Tipp öffnet den Plan zum Starten oder Ändern.</div>
+      ${pls.length?`<div class="clist">${pls.map(pl=>`<div class="crow"><div class="cmain" data-po="${pl.id}"><div class="fig" data-fig="${pl.ex[0]}" data-aspect="1" data-still="0.4"></div><div class="t"><b>${esc(pl.name)}</b><span>${esc(pl.groups.map(grpLabel).join(' · '))} · ${pl.ex.length} Übungen · ${pl.dur} Min</span></div></div><button class="cbtn" data-pdel="${pl.id}" aria-label="Löschen">${I.x}</button></div>`).join('')}</div>`
+        :`<div class="cnote">Noch kein Plan. Stell unter „Eigenes Training“ etwas zusammen und tipp auf „Als Plan speichern“.</div>`}
+      <div class="ctools"><button class="chip" id="pnew">${I.plus.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} Neuer Plan</button></div>
+      ${pls.length?`<h2 style="margin-top:18px">Wochenplan</h2>
+      <label class="crepl"><input type="checkbox" id="pwon" ${w.on?'checked':''}><span>Meine Pläne statt Ganzkörper A/B/C</span></label>
+      ${w.on?`<div class="small" style="margin:8px 0 6px">Reihenfolge der Woche. Ein Plan darf öfter vorkommen.</div>
+        <div class="clist">${w.ids.map((pid,i)=>`<div class="crow"><div class="cmain"><div class="t"><b>${i+1}. ${esc(planById(pid).name)}</b><span>${esc(planById(pid).groups.map(grpLabel).join(' · '))}</span></div></div>
+          <div class="cmv"><button data-wmv="${i}" data-dir="-1" ${i===0?'disabled':''} aria-label="Nach oben">${I.arrup}</button><button data-wmv="${i}" data-dir="1" ${i===w.ids.length-1?'disabled':''} aria-label="Nach unten">${I.arrdn}</button></div><button class="cbtn" data-wrm="${i}" aria-label="Entfernen">${I.x}</button></div>`).join('')}</div>
+        <div class="gchips2">${pls.map(pl=>`<button class="chip mini" data-wadd="${pl.id}">+ ${esc(pl.name)}</button>`).join(' ')}</div>
+        ${w.ids.length?`<div class="small" style="margin-top:12px">Harte Sätze pro Woche je Muskelgruppe:</div><div class="covs">${cov}</div>
+        <div class="small" style="margin-top:6px">Richtwert: etwa 10 Sätze pro Gruppe und Woche, ab 5 wirkt es schon. Ganzkörper oder Split ist dabei egal.</div>`:''}`
+       :`<div class="small" style="margin-top:6px">Dein Ganzkörper-Plan bleibt gespeichert und kommt zurück, wenn du das wieder ausschaltest.</div>`}`:''}`,
+    sh=>{
+      $$('[data-po]',sh).forEach(x=>x.onclick=()=>{custSheet(false,{planId:x.dataset.po});SBACK=null;});
+      $$('[data-pdel]',sh).forEach(x=>x.onclick=()=>{const pl=planById(x.dataset.pdel);if(!pl)return;if(!confirm('Plan „'+pl.name+'“ löschen?'))return;
+        pls.splice(pls.indexOf(pl),1);w.ids=w.ids.filter(z=>z!==pl.id);if(!w.ids.length)w.on=false;upd();});
+      $('#pnew',sh).onclick=()=>custSheet(false);
+      const on=$('#pwon',sh);if(on)on.onchange=()=>{w.on=on.checked;if(w.on&&!w.ids.length)w.ids=pls.slice(0,Math.min(pls.length,prof().freq||3)).map(z=>z.id);upd();};
+      $$('[data-wmv]',sh).forEach(x=>x.onclick=()=>{const i=+x.dataset.wmv,j=i+(+x.dataset.dir);[w.ids[i],w.ids[j]]=[w.ids[j],w.ids[i]];upd();});
+      $$('[data-wrm]',sh).forEach(x=>x.onclick=()=>{w.ids.splice(+x.dataset.wrm,1);if(!w.ids.length)w.on=false;upd();});
+      $$('[data-wadd]',sh).forEach(x=>x.onclick=()=>{if(w.ids.length>=7){toast('Höchstens 7 Einheiten pro Woche.');return;}w.ids.push(x.dataset.wadd);upd();});
+      sh.scrollTop=y;});};
+  const upd=()=>{save();SESS=sessList();ensurePlan();renderHome();draw();};
   draw();
 }
 /* Dauer nur für heute ändern (Startkarte) */
@@ -1197,7 +1271,7 @@ function init(){
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!P.on){const t=ymd(NOW());if(t!==TODAY)renderAll();}});
 }
 window.addEventListener('DOMContentLoaded',init);
-window.__T={noteSheet:id=>noteSheet(id),doLater:()=>doLater(),canLater:()=>canLater(),logSheet:sid=>logSheet(sid),sessSheet:sid=>sessSheet(sid),buildCustom:(g,d,s)=>buildCustom(g,d,s||0),custSheet:r=>custSheet(r),durSheet:sid=>durSheet(sid),effProf:sid=>effProf(sid),renderHome:()=>renderHome(),renderStep:()=>renderStep(),openSettings:()=>openSettings(),closeSheet:()=>closeSheet(),exDetail:id=>exDetail(id),estMin,S:()=>S,P,LOG:()=>LOG,HISTORY:()=>HISTORY,startSession,startRun,setTab,ensurePlan,SESS:()=>SESS,cfgOf,prefill,suggestion,sessEx,setProfile:p=>{S.profile=p;SESS=sessList();S.plan=null;S.week=null;ensurePlan();},setDay:d=>{TODAY=d;}};
+window.__T={plansSheet:()=>plansSheet(),freeSwapSheet:(sl)=>freeSwapSheet(sl),noteSheet:id=>noteSheet(id),doLater:()=>doLater(),canLater:()=>canLater(),logSheet:sid=>logSheet(sid),sessSheet:sid=>sessSheet(sid),buildCustom:(g,d,s)=>buildCustom(g,d,s||0),custSheet:r=>custSheet(r),durSheet:sid=>durSheet(sid),effProf:sid=>effProf(sid),renderHome:()=>renderHome(),renderStep:()=>renderStep(),openSettings:()=>openSettings(),closeSheet:()=>closeSheet(),exDetail:id=>exDetail(id),estMin,S:()=>S,P,LOG:()=>LOG,HISTORY:()=>HISTORY,startSession,startRun,setTab,ensurePlan,SESS:()=>SESS,cfgOf,prefill,suggestion,sessEx,setProfile:p=>{S.profile=p;SESS=sessList();S.plan=null;S.week=null;ensurePlan();},setDay:d=>{TODAY=d;}};
 })();
 
 // iOS 26: nach dem Schliessen der Tastatur bleibt der Viewport verschoben, deshalb zuruecksetzen

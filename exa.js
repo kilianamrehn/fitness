@@ -1802,3 +1802,31 @@ E.cfacepull={view:'side',floor:FL,hl:['uarm','torso'],anchor:{j:'an1',at:[0,0]},
   {a:pk([12,-10],[35,-23]),d:500},
  ]};
 })(window.EXA);
+window.EXA=window.EXA||{};
+(function(E){ const FL=4;
+// Batch 5.10: Langhantel-Bankdruecken (mit Rack) und Bankdruecken an der Multipresse.
+// Basis ist E.bankdruecken (Rueckenlage, Kopf links, Becken fix). Ellbogen-Vektor ab Schulter mit Verkuerzung
+// (Oberarm 45 bis 70 Grad abgespreizt), Unterarm senkrecht. Langhantel: leichte J-Bahn von unterer Brust zu ueber den Schultern.
+// Multipresse: senkrechte Bahn entlang der Fuehrungsschiene.
+const R=Math.PI/180, r1=x=>Math.round(x*10)/10, r2=x=>Math.round(x*100)/100;
+const M=(...o)=>Object.assign({},...o);
+const A_=v=>r1(Math.atan2(v[1],v[0])/R), Ln=v=>Math.hypot(v[0],v[1]);
+function seg(k,v,L0){const o={};o[k]=A_(v);o['s_'+k]=r2(Math.max(0.2,Ln(v)/L0));return o;}
+const lerp2=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+const B=E.bankdruecken, b0=B.frames[0].a;
+const base={torso:b0.torso,head:b0.head,thigh:b0.thigh,shin:b0.shin,foot:b0.foot};
+const PA=B.anchor.at, SH=[PA[0]+50*Math.cos(b0.torso*R),PA[1]+50*Math.sin(b0.torso*R)];
+const bench=B.props.find(p=>p.t==='bench');
+const arms=(e,far)=>M(seg('uarm1',e,29),{farm1:-90},seg('uarm2',[e[0]+far,e[1]],29),{farm2:-90});
+const lhP=k=>{const e=lerp2([9,13],[0.5,-29],k);return M(base,arms(e,3*(1-k)));};
+const frames=P=>[{a:P(0),d:600,hold:300},{a:P(0.5),d:600},{a:P(1),d:900,hold:250},{a:P(0.5),d:900}];
+const rx=r1(SH[0]-10);
+E.lhbank={view:'side',floor:FL,hl:['uarm','torso'],anchor:{j:'pelvis',at:PA},
+ props:[{t:'floor',y:FL},{t:'post',x:rx,y1:-100,y2:FL},{t:'box',x:rx-2,y:-101,w:11,h:4},{t:'post',x:rx+2,y1:-70,y2:-66},bench,{t:'bb',j:'ha1'}],
+ frames:frames(lhP)};
+const smP=k=>{const e=[8,r1(13+(-27.8-13)*k)];return M(base,arms(e,2));};
+const sx=r1(SH[0]+8);
+E.smithbank={view:'side',floor:FL,hl:['uarm','torso'],anchor:{j:'pelvis',at:PA},
+ props:[{t:'floor',y:FL},{t:'post',x:sx,y1:-124,y2:FL},{t:'box',x:sx-7,y:-128,w:14,h:5},{t:'box',x:sx-6,y:-70,w:12,h:3},bench,{t:'bb',j:'ha1',s:0.9}],
+ frames:frames(smP)};
+})(window.EXA);
