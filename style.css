@@ -569,3 +569,6 @@ h2{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
 .btnrow #cgo{flex:1;}
 @media (max-height:700px){.pl-media .fig{max-height:30vh;}}
 .excard .t b:has(.nw){display:flex;gap:2px;align-items:baseline;}.excard .t b .nw{flex:0 0 auto;}
+.crow .t b:has(.nw){display:flex;gap:2px;align-items:baseline;}
+.stc .nm{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:normal;word-break:normal;padding:0;margin:5px 6px 7px;max-height:calc(2 * 1.2em);}
+.cdc #cdp span,.cd-ctl #cdp span{white-space:nowrap;}

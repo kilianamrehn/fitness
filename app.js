@@ -93,7 +93,7 @@ function sessList(){const p=prof(),c=cfgOf(p);const seen={};
   return out;}
 const isRun=sid=>/^RUN/.test(sid);
 const runIdOf=sid=>sid==='RUN2'?S.week.run2:S.week.run;
-function goalOf(){const n=SESS.length;return n>=3?n-1:n;}
+function goalOf(){const n=SESS.filter(x=>!x.run).length;return Math.max(1,n);}
 
 function weeksSinceEpoch(d){return Math.floor((monday(d)-parseYmd(S.epoch))/(7*DAY)+0.01);}
 function curBlock(){return Math.max(0,Math.floor(weeksSinceEpoch(NOW())/4));}
@@ -190,7 +190,7 @@ function ensurePlan(){
 function sessObj(sid){if(sid==='CUST')return custObj();return SESS.find(x=>x.id===sid);}
 function stationsOf(sid){return cfgOf(effProf(sid)).stations;}
 function sessEx(sid){if(sid==='CUST')return (S.custom&&S.custom.ex||[]).map((id,i)=>({slot:'CUST.'+i,pool:null,label:grpLabel(S.custom.of&&S.custom.of[i]),id}));
-  if(isMP(sid)){const pl=mpOf(sid);if(!pl)return [];const used=new Set();return pl.ex.map((id,i)=>{let x=id;if(EX[x]&&!allowed(x)){const g=pl.of[i]||(MG[x]&&MG[x].p[0]);const alt=g&&custPickList(g,pl.ex.concat([...used])).find(a=>allowed(a));if(alt)x=alt;}used.add(x);return {slot:sid+'.'+i,pool:null,label:grpLabel(pl.of[i]),id:x};}).filter(e=>EX[e.id]&&allowed(e.id));}
+  if(isMP(sid)){const pl=mpOf(sid);if(!pl)return [];const used=new Set();return pl.ex.map((id,i)=>{let x=id;if(EX[x]&&(!allowed(x)||rateOf(x)===-1)){const g=pl.of[i]||(MG[x]&&MG[x].p[0]);const alt=g&&custPickList(g,pl.ex.concat([...used])).find(a=>allowed(a)&&rateOf(a)!==-1);if(alt)x=alt;}used.add(x);return {slot:sid+'.'+i,pool:null,label:grpLabel(pl.of[i]),id:x};}).filter(e=>EX[e.id]&&allowed(e.id));}
   const s=(SESS_ALL.find(x=>x.id===sid))||SESS.find(x=>x.id===sid);const l=s.st.slice(0,stationsOf(sid)).map(([k,pool,label])=>({slot:sid+'.'+k,pool,label,id:S.plan.sel[sid+'.'+k]})).filter(e=>e.id);
   const o=S.ord&&S.ord[sid];if(o&&o.length){const ix=e=>{const i=o.indexOf(e.slot);return i<0?999:i;};l.forEach((e,i)=>e._i=i);l.sort((a,b)=>ix(a)-ix(b)||a._i-b._i);}return l;}
 function moveSlot(sid,slot,dir){if(isMP(sid)){const pl=mpOf(sid);if(!pl)return;const i=+slot.split('.')[1],j=i+dir;if(j<0||j>=pl.ex.length)return;[pl.ex[i],pl.ex[j]]=[pl.ex[j],pl.ex[i]];[pl.of[i],pl.of[j]]=[pl.of[j],pl.of[i]];save();return;}
@@ -390,7 +390,7 @@ function rateBar(id,ctx){
    ${r===-1?`<div class="reasons">${['Schmerz','Langweilig','Aufbau nervt','Zu leicht'].map(w=>`<button data-why="${w}" data-id="${id}" class="${why===w?'on':''}">${w}</button>`).join('')}</div>`:''}`;
 }
 function bindRate(root,after){
-  $$('[data-rate]',root).forEach(b=>b.onclick=e=>{e.stopPropagation();const id=b.dataset.id,v=+b.dataset.rate;const cur=rateOf(id);setRate(id,cur===v?0:v);if(cur!==v&&v===1)toast('Kommt öfter.');if(cur!==v&&v===-1){const sl=!P.on&&slotOfId(id);if(sl){after&&after();setTimeout(()=>confirmSheet('Gleich ersetzen?',EX[id].n+' kommt ab nächster Woche nicht mehr. Du kannst sie auch jetzt schon tauschen.','Jetzt tauschen',()=>swapSheet(sl,()=>renderAll())),250);return;}toast('Kommt ab nächster Woche nicht mehr.');}after&&after();});
+  $$('[data-rate]',root).forEach(b=>b.onclick=e=>{e.stopPropagation();const id=b.dataset.id,v=+b.dataset.rate;const cur=rateOf(id);setRate(id,cur===v?0:v);if(cur!==v&&v===1)toast('Kommt öfter.');if(cur!==v&&v===-1){const sl=!P.on&&slotOfId(id);if(sl){after&&after();setTimeout(()=>confirmSheet('Gleich ersetzen?',EX[id].n+' kommt ab nächster Woche nicht mehr. Du kannst sie auch jetzt schon tauschen.','Jetzt tauschen',()=>swapSheet(sl,()=>renderAll()),null,{safe:true,no:'Ab nächster Woche'}),250);return;}toast('Kommt ab nächster Woche nicht mehr.');}after&&after();});
   $$('[data-why]',root).forEach(b=>b.onclick=e=>{e.stopPropagation();const id=b.dataset.id,w=b.dataset.why;
     if(w==='Zu leicht'){setRate(id,0);S.flags[id]={hard:true,d:TODAY};save();toast('Bleibt drin. Nächstes Mal schwerer: '+EX[id].p);}
     else{S.rate[id]={...S.rate[id],why:w};save();}
@@ -465,7 +465,7 @@ function renderHome(){
    ${!isStandalone()&&!S.settings.instSeen&&(S.sessions||[]).length>0?installCard():''}
    <div class="weekbar"><div class="ring">${ringSvg(Math.min(1,cnt/goal),cnt>=goal?'var(--good)':'var(--accent)')}<b>${cnt}/${goal}</b></div>
      <div style="flex:1"><div class="wkpills">${SESS.map(s=>`<span class="pill ${dn[s.id]?'done':''}">${dn[s.id]?I.check:''}${s.run?esc(s.name):s.name.replace('Ganzkörper ','')}</span>`).join('')}${xtra?`<span class="pill done extra">${I.check}+${xtra} extra</span>`:''}</div>
-     <div class="wkmeta"><span>${cnt>=goal?'Wochenziel geschafft':`Wochenziel: ${goal} Trainings`}</span>${streak()?`<span>${streak()} ${streak()===1?'Woche':'Wochen'} in Folge</span>`:''}</div></div></div>
+     <div class="wkmeta"><span>${cnt>=goal?'Wochenziel geschafft':`Wochenziel: ${goal} ${goal===1?"Training":"Trainings"}`}</span>${streak()?`<span>${streak()} ${streak()===1?'Woche':'Wochen'} in Folge</span>`:''}</div></div></div>
    ${(S.profile&&S.profile.where==='both')?`<div class="locseg"><button class="${curLoc()==='home'?'on':''}" data-loc="home">Zuhause</button><button class="${curLoc()==='gym'?'on':''}" data-loc="gym">Im Studio</button></div>`:''}
    ${main}
    <h2>Diese Woche${curLoc()==='gym'&&S.profile.where==='both'?' · Studio':''}</h2>
@@ -643,7 +643,7 @@ function openSettings(){
    <div class="setrow"><div><b>Sicherung</b><span>Als Datei sichern oder laden.</span></div><div style="display:flex;gap:6px"><button class="chip" id="exp">Sichern</button><button class="chip" id="imp">Laden</button></div></div>
    <input type="file" id="impf" accept="application/json,.json" style="display:none">
    ${isStandalone()?'':`<h2 class="setgrp">App</h2><div class="setrow"><div><b>Als App installieren</b><span>Startet wie eine App, ohne Browser.</span></div><button class="chip" id="inst">Anleitung</button></div>`}
-   <div class="small" style="margin-top:10px">Version 5.13</div>`,
+   <div class="small" style="margin-top:10px">Version 5.13.1</div>`,
   sh=>{
     $$('[data-set]',sh).forEach(b=>b.onclick=()=>{let v=b.dataset.val;if(v==='true')v=true;else if(v==='false')v=false;else if(!isNaN(+v))v=+v;S.settings[b.dataset.set]=v;save();openSettings();renderHome();});
     $('#plan',sh).onclick=()=>{closeSheet();showWizard(true);};
@@ -722,7 +722,7 @@ function doLater(){const pl=laterPlan();if(!pl)return;stopTimer();const cur=P.st
   const cnt={};let last=null,n=-1;for(const s of P.steps){if(s.k!=='ex')continue;if(P.mode==='zirkel'){cnt[s.r]=(cnt[s.r]||0);s.st=cnt[s.r]++;}else{if(s.id!==last){n++;last=s.id;}s.st=n;}}
   toast((EX[cur.id]?EX[cur.id].n:'Übung')+' kommt später');renderStep();}
 /* Rückfrage im App-Stil für Aktionen, die sich nicht rückgängig machen lassen */
-function confirmSheet(title,text,ok,cb,back){openSheet(`<h3>${esc(title)}</h3><div class="small" style="margin:6px 0 16px">${esc(text)}</div><div class="col"><button class="btn pri danger" id="cfok">${esc(ok)}</button><button class="btn ghost" id="cfno">Abbrechen</button></div>`,
+function confirmSheet(title,text,ok,cb,back,o){o=o||{};openSheet(`<h3>${esc(title)}</h3><div class="small" style="margin:6px 0 16px">${esc(text)}</div><div class="col"><button class="btn pri${o.safe?'':' danger'}" id="cfok">${esc(ok)}</button><button class="btn ghost" id="cfno">${esc(o.no||'Abbrechen')}</button></div>`,
   sh=>{$('#cfok',sh).onclick=()=>{SBACK=null;closeSheet();setTimeout(cb,250);};$('#cfno',sh).onclick=()=>{SBACK=null;if(back)back();else closeSheet();};});}
 function skipAsk(id){
   openSheet(`<h3>${esc(EX[id].n)}</h3><div class="small" style="margin:6px 0 16px">Gerät belegt oder keine Lust?</div>
@@ -758,7 +758,7 @@ function runCd(sec){
 function cdCtl(){
   const a=$('#tr')||$('#rv');if(!a||!P.cd)return;let el=$('#cdctl');
   if(!el){el=document.createElement('div');el.id='cdctl';el.className='cdctl';a.insertAdjacentElement('afterend',el);}
-  const c=P.cd;el.innerHTML=`<button id="cdp" aria-label="${c.paused?'Fortsetzen':'Pause'}">${c.paused?IC_PLAY:IC_PAUSE}<span>${c.paused?'Fortsetzen':'Pause'}</span></button><button id="cdr" aria-label="Neu starten">${IC_RESTART}<span>Neu</span></button>`;
+  const c=P.cd;el.innerHTML=`<button id="cdp" aria-label="${c.paused?'Fortsetzen':'Anhalten'}">${c.paused?IC_PLAY:IC_PAUSE}<span>${c.paused?'Fortsetzen':'Anhalten'}</span></button><button id="cdr" aria-label="Neu starten">${IC_RESTART}<span>Neu</span></button>`;
   el.classList.toggle('paused',c.paused);
   $('#cdp').onclick=()=>{const c=P.cd;if(!c)return;if(c.paused){c.paused=false;runCd(c.left);}else{stopTimer();c.paused=true;}cdCtl();};
   $('#cdr').onclick=()=>{const c=P.cd;if(!c)return;c.paused=false;runCd(c.sec);cdCtl();};
@@ -923,7 +923,7 @@ function stepEnd(){
   shell(`<div class="summary"><div class="pl-meta" style="margin-top:10px"><span class="st">${ok?'Geschafft':'Beendet'}</span><span>${P.short?'Kurzversion':''}</span></div>
      <h3>${esc(sessObj(P.sid).name)}${ok?' ✓':''}</h3>
      <div class="sumstats"><div><b>${mins}</b><span>${mins===1?'Minute':'Minuten'}</span></div><div><b>${sets}</b><span>Sätze</span></div><div><b>${weekCount()+(ok?1:0)}/${goalOf()}</b><span>Diese Woche</span></div></div>
-     ${ok?'':`<div class="small" style="margin:10px 0 0">Zählt noch nicht für die Woche. Dafür fehlen noch ${needSets()-sets} ${needSets()-sets===1?'Satz':'Sätze'}. Gespeichert wird es trotzdem.</div>`}
+     ${ok?'':`<div class="small" style="margin:10px 0 0">Zählt noch nicht für die Woche. Dafür fehlen noch ${needSets()-doneSetsNow()} ${needSets()-doneSetsNow()===1?'Satz':'Sätze'}. Gespeichert wird es trotzdem.</div>`}
      ${prs.map(p=>`<div class="pr">${I.star} Neuer Bestwert · ${esc(p)}</div>`).join('')}
      <h2>Wie war's?</h2><div class="small" style="margin:-6px 0 6px">Daumen hoch: kommt öfter. Daumen runter: kommt ab nächster Woche nicht mehr.</div>
      ${P.exIds.map(id=>`<div class="rrow" data-rr="${id}"><div class="h"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.4"></div><div class="nm">${esc(EX[id].n)}<span>${P.buf[id]?esc(fmtSets(id,P.buf[id])):'nicht gemacht'}</span></div><div class="thumbs"><button class="th up ${rateOf(id)===1?'on':''}" data-rate="1" data-id="${id}">${I.up}</button><button class="th down ${rateOf(id)===-1?'on':''}" data-rate="-1" data-id="${id}">${I.down}</button></div></div>${rateOf(id)===-1?`<div class="reasons">${['Schmerz','Langweilig','Aufbau nervt','Zu leicht'].map(w=>`<button data-why="${w}" data-id="${id}" class="${S.rate[id]&&S.rate[id].why===w?'on':''}">${w}</button>`).join('')}</div>`:''}</div>`).join('')}
@@ -1036,16 +1036,16 @@ function custSheet(resume,opt){
         ${sel.length>1?`<div class="cptabs">${sel.map(x=>`<button class="${x===g?'on':''}" data-pg="${x}">${esc(grpLabel(x))}</button>`).join('')}</div>`:''}
         ${list.length?list.map(id=>`<button class="cprow" data-pid="${id}"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.4"></div><div class="t"><b>${esc(EX[id].n)}</b><span>${esc(EX[id].pat||'')}${MG[id].r==='isolation'?' · Isolation':''}</span></div></button>`).join('')
           :`<div class="small" style="padding:8px 2px">Mit deiner Ausrüstung gibt es hier keine weitere Übung.</div>`}</div>`;};
-    const row=(id,i)=>`<div class="crow ${st.pick&&st.pick.i===i?'act':''}"><div class="cmain" data-cx="${id}"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.4"></div><div class="t"><b>${i+1}. ${esc(EX[id].n)}</b><span>${esc(grpLabel(b.of[i]))} · ${b.R} × ${esc(EX[id].tgt)}</span></div></div>
-      <div class="cmv"><button data-cmv="${i}" data-dir="-1" ${i===0?'disabled':''} aria-label="Nach oben">${I.arrup}</button><button data-cmv="${i}" data-dir="1" ${i===b.ex.length-1?'disabled':''} aria-label="Nach unten">${I.arrdn}</button></div>
-      <button class="cbtn" data-sw="${i}" aria-label="Tauschen">${I.swap}</button>${b.ex.length>1?`<button class="cbtn" data-rm="${i}" aria-label="Entfernen">${I.x}</button>`:''}</div>${st.pick&&st.pick.i===i?picker():''}`;
+    const row=(id,i)=>`<div class="crow ${st.pick&&st.pick.i===i?'act':''}"><div class="cmain" data-cx="${id}"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.4"></div><div class="t"><b><span class="nw">${i+1}.&nbsp;</span>${esc(EX[id].n)}</b><span>${esc(grpLabel(b.of[i]))} · <span class="nw">${b.R}&nbsp;×&nbsp;${esc(EX[id].tgt)}</span></span></div></div>
+      ${st.reord?`<div class="cmv"><button data-cmv="${i}" data-dir="-1" ${i===0?'disabled':''} aria-label="Nach oben">${I.arrup}</button><button data-cmv="${i}" data-dir="1" ${i===b.ex.length-1?'disabled':''} aria-label="Nach unten">${I.arrdn}</button></div>`
+      :`<button class="cbtn" data-sw="${i}" aria-label="Tauschen">${I.swap}</button>${b.ex.length>1?`<button class="cbtn" data-rm="${i}" aria-label="Entfernen">${I.x}</button>`:''}`}</div>${st.pick&&st.pick.i===i?picker():''}`;
     const pl=st.planId?planById(st.planId):null;
     openSheet(`${pl?`<div class="pat">Eigener Plan</div><h3>${esc(pl.name)}</h3><div class="small" style="margin:4px 0 12px">Gruppen, Dauer und Übungen ändern, dann speichern.${myWeekOn()&&S.myWeek.ids.includes(pl.id)?' Der Plan ist Teil deiner Woche, Änderungen gelten dort sofort.':''}</div>`
       :`<h3>Was willst du heute trainieren?</h3><div class="small" style="margin:4px 0 12px">Muskelgruppen und Zeit selbst wählen.</div>`}
       <div class="gchips">${GROUPS.map(([k,l,sub])=>`<button class="gchip ${st.groups.includes(k)?'on':''}" data-g="${k}"><b>${l}</b><span>${sub||'&nbsp;'}</span><small>${dot(k)}</small></button>`).join('')}</div>
       <h2 style="margin-top:16px">Zeit in Minuten</h2><div class="segs">${durList().map(d=>`<button class="${d===st.dur?'on':''}" data-d="${d}">${d}</button>`).join('')}</div>
       ${b.ex.length?`<div class="csum">${b.ex.length} Übungen · ${b.ex.length*b.R} Sätze · ca. ${est} Min</div>${nt}
-        <div class="small" style="margin:2px 0 4px">${I.swap.replace('<svg','<svg style="width:12px;height:12px;vertical-align:-1px"')} tauscht eine Übung, × nimmt sie raus, die Pfeile ändern die Reihenfolge. Tipp auf die Übung zeigt Video und Technik.</div>
+        <div class="exhead" style="margin-top:6px"><span class="small">Tipp auf eine Übung zeigt Video und Technik.</span><button class="linkbtn sm" id="creord">${st.reord?'Fertig':'Reihenfolge ändern'}</button></div>
         <div class="clist">${b.ex.map(row).join('')}</div>
         ${st.pick&&st.pick.i==='add'?picker():''}
         <div class="ctools"><button class="chip" id="cadd">${I.plus.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} Übung hinzufügen</button><button class="chip" id="cshuf">${I.swap.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} ${st.man?'Neu vorschlagen':'Andere Übungen'}</button></div>`
@@ -1073,6 +1073,7 @@ function custSheet(resume,opt){
       $$('[data-pid]',sh).forEach(x=>x.onclick=()=>{const m=man();const id=x.dataset.pid,g=st.pick.g;
         if(st.pick.i==='add'){m.ex.push(id);m.of.push(g);}else{m.ex[st.pick.i]=id;m.of[st.pick.i]=g;}
         if(st.pick.i!=='add')st.pick=null;draw();toast(EX[id].n+' ist drin');});
+      const ro=$('#creord',sh);if(ro)ro.onclick=()=>{st.reord=!st.reord;const y=sh.scrollTop;draw();$('#sheet').scrollTop=y;};
       const cr=$('#crep',sh);if(cr)cr.onchange=()=>{st.repl=cr.checked;const y=sh.scrollTop;draw();$('#sheet').scrollTop=y;};
       const savePlan=asNew=>{const nm=($('#cname',sh).value||'').trim();if(!nm){$('#cname',sh).focus();toast('Gib dem Plan einen Namen.');return;}
         const data={name:nm.slice(0,30),groups:st.groups.slice(),dur:st.dur,ex:b.ex.slice(),of:b.of.slice()};
@@ -1097,7 +1098,7 @@ function gymSheet(){const g=S.profile.gym||(S.profile.gym={eq:JSON.parse(JSON.st
     ${GYM_EQUIP.map(([t,items])=>`<h2>${esc(t)}</h2><div class="gymeq">${items.map(([k,l,sub])=>`<button class="geq ${on(k)?'on':''}" data-ge="${k}"><i>${I.check}</i><b>${esc(l)}</b>${sub?`<span>${esc(sub)}</span>`:''}</button>`).join('')}</div>`).join('')}`,
   sh=>{$$('[data-gd]',sh).forEach(b=>b.onclick=()=>{g.dur=+b.dataset.gd;upd();});
     $$('[data-ge]',sh).forEach(b=>b.onclick=()=>{const k=b.dataset.ge,d=GYM_EQ_DEF[k];if(Array.isArray(d))g.eq[k]=on(k)?[]:d.slice();else if(k==='bb')g.eq.bb=on(k)?0:120;else g.eq[k]=!on(k);upd();});});
-  function upd(){const y=$('#sheet').scrollTop;if(curLoc()==='gym'&&S.plan){const u=S.plan.user||{};for(const k in S.plan.sel)if(!u[k])delete S.plan.sel[k];}save();if(curLoc()==='gym'){SESS=sessList();ensurePlan();renderHome();}gymSheet();$('#sheet').scrollTop=y;}
+  function upd(){const y=$('#sheet').scrollTop;if(curLoc()==='gym'&&S.plan){const u=S.plan.user||{},sub=S.plan.sub||(S.plan.sub={});for(const k in S.plan.sel){if(u[k])continue;if(!allowed(S.plan.sel[k])){delete S.plan.sel[k];sub[k]=1;}else if(sub[k]){delete S.plan.sel[k];delete sub[k];}}}save();if(curLoc()==='gym'){SESS=sessList();ensurePlan();renderHome();}gymSheet();$('#sheet').scrollTop=y;}
 }
 /* Meine Pläne: Übersicht, Löschen, Woche aus eigenen Plänen */
 function weekSets(ids){const out={};GROUPS.forEach(([g])=>out[g]=0);
@@ -1110,7 +1111,7 @@ function plansSheet(){
     const ws=weekSets(w.ids);
     const cov=GROUPS.map(([g,l])=>{const n=Math.round(ws[g]);return `<span class="cov ${n<5?'lo':n>=10?'ok':''}"><b>${n}</b>${esc(l)}</span>`;}).join('');
     openSheet(`<h3>Meine Pläne</h3><div class="small" style="margin:4px 0 12px">Gespeicherte Trainings. Tipp öffnet den Plan zum Starten oder Ändern.</div>
-      ${pls.length?`<div class="clist">${pls.map(pl=>`<div class="crow"><div class="cmain" data-po="${pl.id}"><div class="fig" data-fig="${pl.ex[0]}" data-aspect="1" data-still="0.4"></div><div class="t"><b>${esc(pl.name)}</b><span>${esc(pl.groups.map(grpLabel).join(' · '))} · ${pl.ex.length} Übungen · ${pl.dur} Min</span></div></div><button class="cbtn" data-pdel="${pl.id}" aria-label="Löschen">${I.x}</button></div>`).join('')}</div>`
+      ${pls.length?`<div class="clist">${pls.map(pl=>`<div class="crow"><div class="cmain" data-po="${pl.id}"><div class="fig" data-fig="${pl.ex[0]}" data-aspect="1" data-still="0.4"></div><div class="t"><b>${esc(pl.name)}</b><span>${esc(pl.groups.map(grpLabel).join(' · '))} · ${pl.ex.length} Übungen · ${pl.dur}&nbsp;Min</span></div></div><button class="cbtn" data-pdel="${pl.id}" aria-label="Löschen">${I.x}</button></div>`).join('')}</div>`
         :`<div class="cnote">Noch kein Plan. Stell unter „Eigenes Training“ etwas zusammen und tipp auf „Als Plan speichern“.</div>`}
       <div class="ctools"><button class="chip" id="pnew">${I.plus.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} Neuer Plan</button></div>
       ${pls.length?`<h2 style="margin-top:18px">Woche</h2>
@@ -1348,7 +1349,7 @@ function init(){
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!P.on){const t=ymd(NOW());if(t!==TODAY)renderAll();}});
 }
 window.addEventListener('DOMContentLoaded',init);
-window.__T={plansSheet:()=>plansSheet(),freeSwapSheet:(sl)=>freeSwapSheet(sl),noteSheet:id=>noteSheet(id),doLater:()=>doLater(),canLater:()=>canLater(),logSheet:sid=>logSheet(sid),sessSheet:sid=>sessSheet(sid),buildCustom:(g,d,s)=>buildCustom(g,d,s||0),custSheet:r=>custSheet(r),durSheet:sid=>durSheet(sid),effProf:sid=>effProf(sid),renderHome:()=>renderHome(),renderStep:()=>renderStep(),openSettings:()=>openSettings(),closeSheet:()=>closeSheet(),exDetail:id=>exDetail(id),estMin,S:()=>S,P,LOG:()=>LOG,HISTORY:()=>HISTORY,startSession,startRun,setTab,ensurePlan,SESS:()=>SESS,cfgOf,prefill,suggestion,sessEx,setProfile:p=>{S.profile=p;SESS=sessList();S.plan=null;S.week=null;ensurePlan();},setDay:d=>{TODAY=d;}};
+window.__T={showInstall:()=>showInstall(),showLogin:f=>showLogin(f),showWizard:e=>showWizard(e),liveOffer:()=>liveOffer(),gymSheet:()=>gymSheet(),setLoc:l=>setLoc(l),plansSheet:()=>plansSheet(),freeSwapSheet:(sl)=>freeSwapSheet(sl),noteSheet:id=>noteSheet(id),doLater:()=>doLater(),canLater:()=>canLater(),logSheet:sid=>logSheet(sid),sessSheet:sid=>sessSheet(sid),buildCustom:(g,d,s)=>buildCustom(g,d,s||0),custSheet:r=>custSheet(r),durSheet:sid=>durSheet(sid),effProf:sid=>effProf(sid),renderHome:()=>renderHome(),renderStep:()=>renderStep(),openSettings:()=>openSettings(),closeSheet:()=>closeSheet(),exDetail:id=>exDetail(id),estMin,S:()=>S,P,LOG:()=>LOG,HISTORY:()=>HISTORY,startSession,startRun,setTab,ensurePlan,SESS:()=>SESS,cfgOf,prefill,suggestion,sessEx,setProfile:p=>{S.profile=p;SESS=sessList();S.plan=null;S.week=null;ensurePlan();},setDay:d=>{TODAY=d;}};
 })();
 
 // iOS 26: nach dem Schliessen der Tastatur bleibt der Viewport verschoben, deshalb zuruecksetzen
