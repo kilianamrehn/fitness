@@ -56,8 +56,8 @@ function allowed(id){if(!EX[id])return false;const r=(window.REQ||{})[id];if(r&&
   return true;}
 function loadSrc(id){const r=(window.REQ||{})[id];if(!r||!r.load)return null;return r.load.find(has)||null;}
 function cfgOf(p){if(p.isGym){const g={30:{stations:4,rounds:3},45:{stations:5,rounds:3},60:{stations:6,rounds:3},75:{stations:7,rounds:3},90:{stations:8,rounds:3}}[p.dur]||{stations:6,rounds:3};
-  const c={...g,warm:true,rest:90,rrest:90};if(p.level==='ein')c.rounds=2;c.auto=c.rounds;const o=S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
-  const m={10:{stations:4,rounds:2,warm:false},15:{stations:4,rounds:3,warm:true},20:{stations:5,rounds:3,warm:true},30:{stations:6,rounds:3,warm:true},45:{stations:8,rounds:4,warm:true,rest:30,rrest:90},60:{stations:10,rounds:4,warm:true,rest:30,rrest:90}}[p.dur]||{stations:4,rounds:3,warm:true};
+  const c={...g,warm:true,rest:90,rrest:90};if(p.dur>=60)c.rounds=4;if(p.level==='ein')c.rounds=p.dur>=60?3:2;c.auto=c.rounds;const o=S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
+  const m={10:{stations:4,rounds:2,warm:false},15:{stations:4,rounds:3,warm:true},20:{stations:5,rounds:3,warm:true},30:{stations:6,rounds:3,warm:true},45:{stations:7,rounds:4,warm:true,rest:30,rrest:90},60:{stations:9,rounds:4,warm:true,rest:30,rrest:90}}[p.dur]||{stations:4,rounds:3,warm:true};
   const c={...m};if(p.level==='ein'&&p.dur<=20)c.rounds=Math.max(2,c.rounds-1);
   c.auto=c.rounds;const o=typeof S!=='undefined'&&S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
 /* geschätzte Dauer, wenn die Satzzahl von der Automatik abweicht */
@@ -75,8 +75,8 @@ function rawEst(sid){const c=cfgOf(effProf(sid));const R=c.rounds;let ex=[];try{
   if(!ex.length)return prof().dur*60*c.rounds/c.auto;
   let t=(S.settings.warm&&c.warm)?120:0;
   for(const e of ex){const x=EX[e.id];const le=lastEntry(e.id);const reps=(le&&le.sets&&le.sets.length)?le.sets.reduce((a,b)=>a+b,0)/le.sets.length:(+x.def||10);
-    const w=x.type==='time'?reps:reps*3;t+=R*((x.side?2*w:w)+10);}
-  const n=ex.length;t+=(n*R-R)*(c.rest||15)+(R-1)*(c.rrest||45)+60;return t;}
+    const w=x.type==='time'?reps:reps*3.5;t+=R*((x.side?2*w:w)+15);}
+  const n=ex.length;t+=(n*R-R)*(c.rest||15)+(R-1)*(c.rrest||45)+90;return t;}
 function paceFactor(){const r=(S.sessions||[]).filter(x=>x.est&&x.min&&!x.short).slice(-5).map(x=>x.min*60/x.est).sort((a,b)=>a-b);
   if(r.length<2)return 1;return Math.min(1.8,Math.max(0.6,r[Math.floor(r.length/2)]));}
 function estMin(p,sid){sid=sid||(SESS.find(x=>!x.run)||{}).id;return Math.max(4,Math.round(rawEst(sid)*paceFactor()/60));}
@@ -464,7 +464,7 @@ function renderHome(){
    <div class="top"><div><div class="date">${esc(dateStr)}</div><h1>Heute</h1></div><button class="iconbtn" id="gear" aria-label="Einstellungen">${I.gear}</button></div>
    ${!isStandalone()&&!S.settings.instSeen&&(S.sessions||[]).length>0?installCard():''}
    <div class="weekbar"><div class="ring">${ringSvg(Math.min(1,cnt/goal),cnt>=goal?'var(--good)':'var(--accent)')}<b>${cnt}/${goal}</b></div>
-     <div style="flex:1"><div class="wkpills">${SESS.map(s=>`<span class="pill ${dn[s.id]?'done':''}">${dn[s.id]?I.check:''}${s.run?esc(s.name):s.name.replace('Ganzkörper ','')}</span>`).join('')}${xtra?`<span class="pill done extra">${I.check}+${xtra} extra</span>`:''}</div>
+     <div style="flex:1"><div class="wkpills">${SESS.map(s=>`<span class="pill ${dn[s.id]?'done':''}">${dn[s.id]?I.check:''}${s.run?esc(s.name):s.name.replace('Ganzkörper ','')}</span>`).join('')}${cnt>tot?`<span class="pill done extra">${I.check}+${cnt-tot} extra</span>`:''}</div>
      <div class="wkmeta"><span>${cnt>=goal?'Wochenziel geschafft':`Wochenziel: ${goal} ${goal===1?"Training":"Trainings"}`}</span>${streak()?`<span>${streak()} ${streak()===1?'Woche':'Wochen'} in Folge</span>`:''}</div></div></div>
    ${(S.profile&&S.profile.where==='both')?`<div class="locseg"><button class="${curLoc()==='home'?'on':''}" data-loc="home">Zuhause</button><button class="${curLoc()==='gym'?'on':''}" data-loc="gym">Im Studio</button></div>`:''}
    ${main}
@@ -643,7 +643,7 @@ function openSettings(){
    <div class="setrow"><div><b>Sicherung</b><span>Als Datei sichern oder laden.</span></div><div style="display:flex;gap:6px"><button class="chip" id="exp">Sichern</button><button class="chip" id="imp">Laden</button></div></div>
    <input type="file" id="impf" accept="application/json,.json" style="display:none">
    ${isStandalone()?'':`<h2 class="setgrp">App</h2><div class="setrow"><div><b>Als App installieren</b><span>Startet wie eine App, ohne Browser.</span></div><button class="chip" id="inst">Anleitung</button></div>`}
-   <div class="small" style="margin-top:10px">Version 5.13.1</div>`,
+   <div class="small" style="margin-top:10px">Version 5.13.2</div>`,
   sh=>{
     $$('[data-set]',sh).forEach(b=>b.onclick=()=>{let v=b.dataset.val;if(v==='true')v=true;else if(v==='false')v=false;else if(!isNaN(+v))v=+v;S.settings[b.dataset.set]=v;save();openSettings();renderHome();});
     $('#plan',sh).onclick=()=>{closeSheet();showWizard(true);};
@@ -775,7 +775,7 @@ function liveOffer(){const L=sget('live',null);if(!L||L.day!==TODAY||!L.steps||(
   const n=Object.values(L.buf||{}).reduce((a,b)=>a+b.sets.length,0);
   openSheet(`<h3>Training fortsetzen?</h3><div class="small" style="margin:6px 0 16px">${esc((sessObj(L.sid)||{name:'Training'}).name)}, ${n} ${n===1?'Satz':'Sätze'} eingetragen.</div><div class="col"><button class="btn pri" id="lv1">Fortsetzen</button><button class="btn ghost danger" id="lv2">Verwerfen</button></div>`,
    sh=>{$('#lv1',sh).onclick=()=>{SBACK=null;closeSheet();Object.assign(P,L,{on:true,timer:null});delete P.day;delete P.saved;$('#player').classList.add('on');document.body.style.overflow='hidden';wake(true);renderStep();};
-     $('#lv2',sh).onclick=()=>{liveClear();SBACK=null;closeSheet();};});}
+     $('#lv2',sh).onclick=()=>{SBACK=null;closeSheet();setTimeout(()=>confirmSheet('Training verwerfen?','Die eingetragenen Sätze gehen verloren.','Verwerfen',()=>liveClear(),()=>{closeSheet();setTimeout(liveOffer,250);}),250);};});}
 function renderStep(){liveSave();
   const st=P.steps[P.i];
   if(st.k==='warm')return stepWarm(st);
@@ -1292,6 +1292,7 @@ function showWizard(edit){
   const W=JSON.parse(JSON.stringify(S.profile||(hadData?KILIANPROF:DEFPROF)));
   let step=edit?0:-1,more=false;const el=$('#login');el.classList.add('on');
   const ORDER=()=>['where',...((W.where||'home')==='gym'?[]:['eq']),'train','plan'];const COMMON=['db','bar','loop','band','kb','bench','chair','dips'];
+  if(edit)more=Object.keys(W.eq||{}).some(k=>!COMMON.includes(k)&&(Array.isArray(W.eq[k])?W.eq[k].length>0:typeof W.eq[k]==='number'?W.eq[k]>0:!!W.eq[k]));
   const opt=(k,v,label,cur)=>`<button class="opt ${cur===v?'on':''}" data-k="${k}" data-v="${v}">${label}</button>`;
   const draw=()=>{
     let h='';const O=ORDER();const cur=step<0?'intro':O[Math.min(step,O.length-1)];const stepLbl=`Schritt ${step+1} von ${O.length}`;const cx=edit?'<button class="lglink" id="wx">Abbrechen</button>':'';
@@ -1325,7 +1326,7 @@ function showWizard(edit){
     const wn=$('#wn',el);if(wn)wn.onclick=()=>{if(step<ORDER().length-1){step++;draw();}else finish();};
     const wm=$('#wmore',el);if(wm)wm.onclick=()=>{more=!more;const y=el.scrollTop;draw();el.scrollTop=y;};
     const wb=$('#wb',el);if(wb)wb.onclick=()=>{step--;draw();};
-    const wx=$('#wx',el);if(wx)wx.onclick=()=>el.classList.remove('on');
+    const wx=$('#wx',el);if(wx)wx.onclick=()=>{el.classList.remove('on');setTimeout(openSettings,250);};
     $$('[data-eq]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.eq;
       if(k==='db')W.eq.db=(W.eq.db||[]).length?[]:[5,10];else if(k==='kb')W.eq.kb=(W.eq.kb||[]).length?[]:[12];else if(k==='bb')W.eq.bb=W.eq.bb?0:60;else W.eq[k]=!W.eq[k];const y=el.scrollTop;draw();el.scrollTop=y;});
     $$('[data-w]',el).forEach(b=>b.onclick=()=>{const [k,w]=b.dataset.w.split(':');const v=+w;const a=W.eq[k]||[];W.eq[k]=a.includes(v)?a.filter(x=>x!==v):a.concat(v).sort((x,y)=>x-y);const y=el.scrollTop;draw();el.scrollTop=y;});

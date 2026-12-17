@@ -1652,7 +1652,7 @@ const norm3=v=>{const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]
    Object.assign(o,seg('uarm'+s,pr3(a.u.map(c=>c*29)),29),seg('farm'+s,pr3(a.f.map(c=>c*26)),26));}return o;};
  const P0=[0,-SH*ce];
  E.dbfly={view:'front',hl:['torso','uarm'],anchor:{j:'pelvis',at:P0},
-  props:[{t:'box',x:-100,y:-75,w:200,h:140},{t:'db',j:'ha1',o:90,s:0.8},{t:'db',j:'ha2',o:90,s:0.8}],
+  props:[{t:'box',x:-24,y:-72,w:48,h:112},{t:'db',j:'ha1',o:90,s:0.8},{t:'db',j:'ha2',o:90,s:0.8}],
   frames:[{a:pose(thTop),d:900,hold:250},{a:pose(lerp(thTop,thBot,0.33)),d:700},{a:pose(lerp(thTop,thBot,0.67)),d:800},{a:pose(thBot),d:600,hold:250},
           {a:pose(lerp(thTop,thBot,0.67)),d:550},{a:pose(lerp(thTop,thBot,0.33)),d:600}]};}
 })(window.EXA);
