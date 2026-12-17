@@ -505,3 +505,17 @@ h2{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
 .geq.on i svg{opacity:1;}
 .setrow.col{flex-direction:column;align-items:stretch;gap:8px;}
 .setrow.col .seg{align-self:flex-start;}
+/* 5.12 Klarheit */
+.srow:not(.done) .ok{visibility:hidden;}
+.exhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:16px;}
+.exhead h2{margin:0;}
+.linkbtn.sm{font-size:13px;padding:6px 0;margin:0;}
+.excard .swb{display:flex;flex-direction:column;align-items:center;gap:2px;width:auto;min-width:56px;height:auto;padding:6px 4px;font-size:11px;color:var(--ink2);flex:0 0 auto;}
+.excard .swb svg{width:18px;height:18px;}
+.excard .cmv{flex:0 0 auto;}
+.pill.extra{background:var(--good-soft);color:var(--good);}
+.cmv button{width:40px;height:34px;}
+.pl-tools.top{margin:8px 0 2px;flex-wrap:wrap;}
+.pl-tools.top button{min-height:40px;}
+.btn.danger{color:#b5562f;}
+.btn.pri.danger{background:#b5562f;color:#fff;border-color:#b5562f;}
