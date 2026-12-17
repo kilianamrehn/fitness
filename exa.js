@@ -1830,3 +1830,154 @@ E.smithbank={view:'side',floor:FL,hl:['uarm','torso'],anchor:{j:'pelvis',at:PA},
  props:[{t:'floor',y:FL},{t:'post',x:sx,y1:-124,y2:FL},{t:'box',x:sx-7,y:-128,w:14,h:5},{t:'box',x:sx-6,y:-70,w:12,h:3},bench,{t:'bb',j:'ha1',s:0.9}],
  frames:frames(smP)};
 })(window.EXA);
+window.EXA=window.EXA||{};
+(function(E){ const FL=4;
+// Batch 5.11: Studio-Übungen. Posen aus Zielpunkten; Geräte-Positionen werden über FIG.solve aus den Posen berechnet,
+// damit Griffe, Polster und Platten exakt an Händen und Füßen sitzen.
+const R=Math.PI/180, r1=x=>Math.round(x*10)/10, r2=x=>Math.round(x*100)/100;
+const M=(...o)=>Object.assign({},...o);
+const D=a=>[Math.cos(a*R),Math.sin(a*R)];
+const add=(p,v,s)=>[p[0]+v[0]*(s===undefined?1:s),p[1]+v[1]*(s===undefined?1:s)];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
+const Ln=v=>Math.hypot(v[0],v[1]), A_=v=>r1(Math.atan2(v[1],v[0])/R);
+const lerp=(a,b,t)=>a+(b-a)*t, lerp2=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t)];
+function seg(k,v,L0){const o={};o[k]=A_(v);o['s_'+k]=r2(Math.max(0.2,Math.min(1,Ln(v)/L0)));return o;}
+// Zwei-Glieder-IK: von A nach B, Längen L1, L2, s=+1/-1 wählt die Knickrichtung. Liefert Winkel beider Segmente.
+function ik(A,B,L1,L2,s){const d=sub(B,A);const L=Math.max(Math.abs(L1-L2)+0.5,Math.min(Ln(d),L1+L2-0.2));const b=Math.atan2(d[1],d[0]);
+ const a=Math.acos((L1*L1+L*L-L2*L2)/(2*L1*L));const a1=b+s*a;const J=[A[0]+L1*Math.cos(a1),A[1]+L1*Math.sin(a1)];return [r1(a1/R),A_(sub(B,J)),J];}
+// Weltposition eines Gelenks für eine Pose bei gegebenem Anker
+function W(a,anchor,j,view){const P=FIG.solve({a,view:view||'side'});const o=sub(anchor.at,P[anchor.j]);return add(P[j],o);}
+const legTo=(hip,ank,s,side)=>{const r=ik(hip,ank,45,43,s);const sd=side||'';const o={};o['thigh'+sd]=r[0];o['shin'+sd]=r[1];return o;};
+const armTo=(sh,ha,s,side)=>{const r=ik(sh,ha,29,26,s);const sd=side||'';const o={};o['uarm'+sd]=r[0];o['farm'+sd]=r[1];return o;};
+const F4=(P,a,b,c)=>[{a:P(0),d:a||700,hold:250},{a:P(0.5),d:a||700},{a:P(1),d:b||900,hold:c||300},{a:P(0.5),d:b||900}];
+const sitLeg={thigh:-2,shin:88,foot:0};
+
+// ---------- Beinpresse (45°) ----------
+// Rücken auf der schrägen Lehne, Kopf links unten, Füße oben rechts auf der Platte. Platte läuft auf 45° nach oben rechts.
+{const PEL=[0,-30],T=-152,PUSH=-40;
+ const pose=(k,f,dd)=>{const dist=dd||lerp(52,84,k);const A=add(PEL,D(PUSH),dist);const sh=add(PEL,D(T),50);
+   return M({torso:T,head:T+8,foot:f!==undefined?f:PUSH-90},legTo(PEL,A,-1),armTo(sh,add(PEL,[6,6]),-1));};
+ const plate=f=>[{t:'rail',a:{j:'he1',dx:0,dy:0},b:{j:'to1',dx:0,dy:0},w:9},{t:'rail',a:add(PEL,D(PUSH),40),b:add(PEL,D(PUSH),110),w:4}];
+ const frame=[{t:'floor',y:FL},{t:'rail',a:add(PEL,[-8,8]),b:add(PEL,D(T),58),w:8,c:'pad'},{t:'rail',a:add(PEL,[-4,10]),b:[-10,FL],w:5},{t:'rail',a:[-70,FL],b:[90,FL],w:4}];
+ E.beinpresse={view:'side',floor:FL,hl:['thigh'],anchor:{j:'pelvis',at:PEL},props:[...frame,...plate()],frames:F4(k=>pose(k),800,1000)};
+ const cp=k=>pose(1,lerp(PUSH-72,PUSH-120,k),86.8);
+ E.wadenpresse={view:'side',floor:FL,hl:['shin'],anchor:{j:'pelvis',at:PEL},props:[...frame,{t:'rail',a:{j:'to1',dx:-6,dy:-5},b:{j:'to1',dx:5,dy:6},w:9},{t:'rail',a:add(PEL,D(PUSH),40),b:add(PEL,D(PUSH),110),w:4}],frames:F4(cp,600,800)};}
+
+// ---------- Sitzende Maschinen: gemeinsame Basis ----------
+const SP=[0,-43]; // Becken auf dem Sitz, Füße am Boden
+const seat=(x0,x1,back)=>[{t:'floor',y:FL},{t:'rail',a:[x0,SP[1]+7],b:[x1,SP[1]+7],w:7,c:'pad'},{t:'rail',a:[(x0+x1)/2,SP[1]+9],b:[(x0+x1)/2,FL],w:5}].concat(back?[{t:'rail',a:add(SP,[-7,2]),b:add(SP,D(back),56),w:7,c:'pad'}]:[]);
+const shOf=T=>add(SP,D(T),50);
+
+// ---------- Latzug ----------
+{const T=-100,S0=shOf(T);const top=add(S0,[6,-53]),bot=add(S0,[12,-3]);
+ const pose=k=>{const H=lerp2(top,bot,k);const E1=lerp2(add(S0,[4,-28]),add(S0,[-6,20]),k);
+   return M({torso:T,head:-95},sitLeg,seg('uarm',sub(E1,S0),29),seg('farm',sub(H,E1),26));};
+ const px=top[0];
+ E.latzug={view:'side',floor:FL,hl:['uarm','torso'],anchor:{j:'pelvis',at:SP},
+  props:[...seat(-14,22),{t:'pad',j:[40,-53],r:6},{t:'rail',a:[40,-53],b:[40,SP[1]+9],w:4},{t:'rail',a:[px,-160],b:[78,-160],w:5},{t:'rail',a:[78,-160],b:[78,FL],w:6},{t:'stack',x:72,y:-40,w:12,h:44},{t:'cable',from:'ha1',to:[px,-158],grip:true}],
+  frames:F4(pose,600,900)};}
+
+// ---------- Rudern am Kabel, sitzend ----------
+{const PEL=[0,-18],T0=-78,T1=-94,ANK=[72,-12];
+ const pose=k=>{const T=lerp(T0,T1,k);const S=add(PEL,D(T),50);const H=lerp2(add(S,[52,10]),add(PEL,[30,-18]),k);
+   const E1=k<0.01?null:null;const r=armTo(S,H,1);return M({torso:T,head:-88,foot:-80},legTo(PEL,ANK,-1),r);};
+ E.kabelrudern={view:'side',floor:FL,hl:['uarm','torso'],anchor:{j:'pelvis',at:PEL},
+  props:[{t:'floor',y:FL},{t:'rail',a:[-30,PEL[1]+7],b:[40,PEL[1]+7],w:7,c:'pad'},{t:'rail',a:[-30,PEL[1]+10],b:[-30,FL],w:5},{t:'rail',a:[80,-30],b:[80,FL],w:6},{t:'rail',a:[112,-30],b:[112,FL],w:6},{t:'stack',x:100,y:-26,w:14,h:30},{t:'cable',from:'ha1',to:[112,-42],grip:true}],
+  frames:F4(pose,600,900)};}
+
+// ---------- Brustpresse ----------
+{const T=-96,S0=shOf(T);
+ const pose=k=>{const H=lerp2(add(S0,[10,4]),add(S0,[53,6]),k);const E1=lerp2(add(S0,[-9,13]),add(S0,[26,6]),k);
+   return M({torso:T,head:-92},sitLeg,seg('uarm',sub(E1,S0),29),seg('farm',sub(H,E1),26));};
+ const Hs=add(S0,[10,4]),He=add(S0,[53,6]);
+ E.brustpresse={view:'side',floor:FL,hl:['uarm','torso'],anchor:{j:'pelvis',at:SP},
+  props:[...seat(-14,24,T),{t:'rail',a:{j:'ha1',dx:0,dy:-6},b:{j:'ha1',dx:0,dy:6},w:4,c:'pad'},{t:'rail',a:{j:'ha1',dx:0,dy:4},b:[Hs[0]+6,-150],w:3},{t:'rail',a:[-30,-150],b:[-30,FL],w:6},{t:'rail',a:[-30,-150],b:[Hs[0]+10,-150],w:5}],
+  frames:F4(pose,600,900)};}
+
+// ---------- Schulterpresse, Maschine ----------
+{const T=-96,S0=shOf(T);
+ const pose=k=>{const H=lerp2(add(S0,[6,-4]),add(S0,[8,-53]),k);const E1=lerp2(add(S0,[-1,21]),add(S0,[5,-27]),k);
+   return M({torso:T,head:-92},sitLeg,seg('uarm',sub(E1,S0),29),seg('farm',sub(H,E1),26));};
+ E.schulterpresse={view:'side',floor:FL,hl:['uarm'],anchor:{j:'pelvis',at:SP},
+  props:[...seat(-14,24,T),{t:'rail',a:{j:'ha1',dx:-6,dy:0},b:{j:'ha1',dx:6,dy:0},w:4,c:'pad'},{t:'rail',a:[-34,-150],b:[-34,FL],w:6}],
+  frames:F4(pose,600,900)};}
+
+// ---------- Beinbeuger sitzend und Beinstrecker ----------
+{const T=-102;const S0=shOf(T);const arms=armTo(S0,add(SP,[30,-4]),-1);
+ const knee=add(SP,D(-2),45);
+ const curl=k=>M({torso:T,head:-95,thigh:-2,shin:lerp(8,112,k),foot:lerp(-80,20,k)},arms);
+ E.beinbeuger={view:'side',floor:FL,hl:['thigh'],anchor:{j:'pelvis',at:SP},
+  props:[...seat(-14,40,T),{t:'pad',j:add(knee,[-10,-8]),r:6},{t:'pad',j:{j:'an1',dx:0,dy:6},r:5},{t:'rail',a:add(knee,[0,0]),b:[knee[0],FL],w:4}],
+  frames:F4(curl,800,1000)};
+ const ext=k=>M({torso:T,head:-95,thigh:-2,shin:lerp(98,8,k),foot:lerp(-10,-80,k)},arms);
+ E.beinstrecker={view:'side',floor:FL,hl:['thigh'],anchor:{j:'pelvis',at:SP},
+  props:[...seat(-14,40,T),{t:'pad',j:{j:'an1',dx:3,dy:-6},r:5},{t:'rail',a:add(knee,[0,0]),b:[knee[0],FL],w:4}],
+  frames:F4(ext,600,1000)};}
+
+// ---------- Hip Thrust mit Langhantel ----------
+{const NECK=[-95,-40],ANK=[0,0];
+ const pose=k=>{const ang=lerp(32,-2,k);const P=add(NECK,D(ang),50);const T=A_(sub(NECK,P));
+   const sh=NECK;const H=add(P,[2,-9]);return M({torso:T,head:T+(k>0.5?12:4),foot:0},legTo(P,ANK,-1),armTo(sh,H,-1));};
+ E.hipthrust={view:'side',floor:FL,hl:['thigh','torso'],anchor:{j:'an1',at:ANK},
+  props:[{t:'floor',y:FL},{t:'bench',x:-150,y:-36,w:52,h:40},{t:'bb',j:'ha1'}],
+  frames:F4(pose,700,800,400)};}
+
+// ---------- Schrägbankdrücken mit Kurzhanteln ----------
+{const PEL=[0,-42],T=-148;const S0=add(PEL,D(T),50);
+ const pose=k=>{const El=lerp2(add(S0,[9,12]),add(S0,[1,-29]),k);const H=add(El,[0,-26]);
+   return M({torso:T,head:T+12,foot:0},legTo(PEL,[44,0],-1),seg('uarm',sub(El,S0),29),{farm:-90},seg('uarm2',sub(add(El,[3*(1-k),0]),S0),29),{farm2:-90});};
+ E.schraegbank={view:'side',floor:FL,hl:['uarm','torso'],anchor:{j:'pelvis',at:PEL},
+  props:[{t:'floor',y:FL},{t:'rail',a:add(PEL,[-12,8]),b:add(PEL,[16,8]),w:7,c:'pad'},{t:'rail',a:add(PEL,[-6,10]),b:add(add(PEL,D(T),52),D(T+90),-7),w:7,c:'pad'},{t:'rail',a:add(PEL,[0,10]),b:[PEL[0],FL],w:5},{t:'rail',a:add(add(PEL,D(T),34),D(T+90),-8),b:[S0[0]-4,FL],w:4},{t:'db',j:'ha2',o:'end'},{t:'db',j:'ha1',o:'end'}],
+  frames:F4(pose,600,900)};}
+
+// ---------- Brustgestütztes Rudern (Bauchlage auf der Schrägbank) ----------
+{const ANK=[0,0],PEL=[44,-52],T=-32;const S0=add(PEL,D(T),50);
+ const pose=k=>{const H=lerp2(add(S0,[1,54]),add(S0,[-16,16]),k);const r=armTo(S0,H,1);
+   return M({torso:T,head:T+10,foot:-60},legTo(PEL,ANK,1),r,{uarm2:r.uarm,farm2:r.farm});};
+ const pad=(d)=>add(add(PEL,D(T),d),D(T+90),7);
+ E.brustrudern={view:'side',floor:FL,hl:['uarm','torso'],anchor:{j:'an1',at:ANK},
+  props:[{t:'floor',y:FL},{t:'rail',a:pad(2),b:pad(46),w:7,c:'pad'},{t:'rail',a:pad(14),b:[pad(14)[0],FL],w:5},{t:'rail',a:pad(2),b:[PEL[0]-20,FL],w:4},{t:'db',j:'ha2',o:'end'},{t:'db',j:'ha1',o:'end'}],
+  frames:F4(pose,550,850)};}
+
+// ---------- Rückenstrecker 45° ----------
+{const ANK=[0,0],HIP=add(ANK,D(-45),88),LEG=135;
+ const pose=k=>{const T=lerp(-45,78,k);return M({thigh:LEG,shin:LEG,foot:-130+90,torso:T,head:T+(k>0.5?-8:0),uarm:T+168,s_uarm:0.75,farm:T-25,s_farm:0.8});};
+ E.hyperext={view:'side',floor:FL,hl:['thigh','torso'],anchor:{j:'pelvis',at:HIP},
+  props:[{t:'floor',y:FL},{t:'pad',j:add(HIP,add(D(45),[0,0],9)),r:7},{t:'rail',a:add(HIP,D(45),9),b:[HIP[0]+6,FL],w:5},{t:'rail',a:[-8,-2],b:[6,-14],w:6,c:'pad'},{t:'rail',a:[-6,-6],b:[-14,FL],w:4}],
+  frames:[{a:pose(0),d:900,hold:300},{a:pose(0.5),d:900},{a:pose(1),d:900,hold:250},{a:pose(0.5),d:900}]};}
+
+// ---------- Trizepsdrücken am Kabel ----------
+{const T=-80;
+ const pose=k=>M({torso:T,head:-75,thigh:92,shin:88,foot:0,thigh2:86,shin2:92,uarm:96,farm:lerp(-18,86,k)});
+ const Hx=W(pose(0),{j:'an1',at:[0,0]},'ha1');
+ E.trizepskabel={view:'side',floor:FL,hl:['uarm'],anchor:{j:'an1',at:[0,0]},
+  props:[{t:'floor',y:FL},{t:'rail',a:[Hx[0]+18,-175],b:[Hx[0]+18,FL],w:6},{t:'rail',a:[Hx[0]+3,-172],b:[Hx[0]+18,-172],w:4},{t:'stack',x:Hx[0]+22,y:-30,w:12,h:34},{t:'cable',from:'ha1',to:[Hx[0]+3,-168],grip:true}],
+  frames:F4(pose,600,700)};}
+
+// ---------- Kniebeuge an der Multipresse ----------
+{const B=E.lhkniebeuge;const xs=B.frames.map(f=>W(f.a,B.anchor,'ha1')[0]);const x=r1(xs.reduce((a,b)=>a+b,0)/xs.length);
+ E.smithsquat={view:'side',floor:FL,hl:B.hl,anchor:B.anchor,
+  props:[{t:'floor',y:FL},{t:'post',x:x+2,y1:-170,y2:FL},{t:'box',x:x-5,y:-174,w:14,h:5},{t:'bb',j:'ha1',s:0.8}],frames:B.frames};}
+
+// ---------- Frontansicht: Butterfly, Reverse Butterfly, Adduktoren, Abduktoren, Seitheben am Kabel ----------
+const fSit={torso:-90,head:-90,thigh1:94,s_thigh1:0.35,shin1:90,thigh2:86,s_thigh2:0.35,shin2:90,foot1:180,foot2:0};
+const FA=(k)=>({a:[0,0],at:[0,0]});
+const armsF=(open)=>{ // open 1 = Arme seitlich weit, 0 = Hände vor der Brust (zum Betrachter)
+ const u=lerp(28,178,open),s=lerp(0.42,1,open),f=lerp(18,182,open),fs=lerp(0.5,0.95,open);
+ return {uarm1:u,s_uarm1:r2(s),farm1:f,s_farm1:r2(fs),uarm2:180-u,s_uarm2:r2(s),farm2:180-f,s_farm2:r2(fs)};};
+const fSeat=[{t:'floor',y:FL},{t:'rail',a:[-24,-37],b:[24,-37],w:7,c:'pad'},{t:'rail',a:[0,-35],b:[0,FL],w:5},{t:'rail',a:[-20,-40],b:[-20,-118],w:4},{t:'rail',a:[20,-40],b:[20,-118],w:4}];
+// Arme waagerecht nach vorn: in der Frontansicht wird nur die x-Projektion kürzer. hx = Hand relativ zur Schulter (außen negativ).
+const flyP=hx=>{const H=[hx,4],El=[hx*0.53,7];const o=M(fSit);for(const sd of [1,2]){const g=sd===1?1:-1;Object.assign(o,seg('uarm'+sd,[El[0]*g,El[1]],29),seg('farm'+sd,[(H[0]-El[0])*g,H[1]-El[1]],26));}return o;};
+const HX=[-54,-40,-26,-14,-6,-1.5,1.5,8,15];
+const flyF=(xs,slow)=>{const f=[];xs.forEach((x,i)=>f.push({a:flyP(x),d:i===xs.length-1?(slow?900:700):(slow?110:80),hold:i===xs.length-1||i===0?300:0}));const back=xs.slice(1,-1).reverse();back.forEach(x=>f.push({a:flyP(x),d:slow?80:110}));return f;};
+E.butterfly={view:'front',floor:FL,hl:['uarm'],anchor:{j:'pelvis',at:[0,-43]},props:[...fSeat,{t:'pad',j:'ha1',r:4},{t:'pad',j:'ha2',r:4}],frames:flyF(HX,false)};
+E.revbutterfly={view:'front',floor:FL,hl:['uarm'],anchor:{j:'pelvis',at:[0,-43]},props:[...fSeat,{t:'pad',j:'ha1',r:4},{t:'pad',j:'ha2',r:4}],frames:flyF(HX.slice().reverse(),true)};
+const legsF=open=>({thigh1:lerp(98,140,open),s_thigh1:r2(lerp(0.35,0.62,open)),shin1:lerp(92,100,open),thigh2:lerp(82,40,open),s_thigh2:r2(lerp(0.35,0.62,open)),shin2:lerp(88,80,open),foot1:180,foot2:0});
+const handsF={uarm1:100,farm1:70,s_farm1:0.6,uarm2:80,farm2:110,s_farm2:0.6};
+E.adduktor={view:'front',floor:FL,hl:['thigh'],anchor:{j:'pelvis',at:[0,-43]},props:[...fSeat,{t:'pad',j:{j:'kn1',dx:5,dy:-2},r:4},{t:'pad',j:{j:'kn2',dx:-5,dy:-2},r:4}],frames:F4(k=>M({torso:-90,head:-90},handsF,legsF(1-k)),800,900)};
+E.abduktor={view:'front',floor:FL,hl:['thigh'],anchor:{j:'pelvis',at:[0,-43]},props:[...fSeat,{t:'pad',j:{j:'kn1',dx:-5,dy:-2},r:4},{t:'pad',j:{j:'kn2',dx:5,dy:-2},r:4}],frames:F4(k=>M({torso:-90,head:-90},handsF,legsF(k*0.85)),700,900)};
+{const st={torso:-90,head:-90,thigh1:94,shin1:90,thigh2:86,shin2:90,foot1:180,foot2:0,uarm2:100,farm2:80,s_farm2:0.6};
+ const pose=k=>M(st,{uarm1:lerp(98,182,k),farm1:lerp(92,186,k)});
+ E.kabelseit={view:'front',floor:FL,hl:['uarm'],anchor:{j:'an1',at:[-10,0]},
+  props:[{t:'floor',y:FL},{t:'rail',a:[52,-150],b:[52,FL],w:6},{t:'stack',x:56,y:-30,w:12,h:34},{t:'cable',from:'ha1',to:[48,-6],grip:true}],frames:F4(pose,600,900)};}
+})(window.EXA);

@@ -46,12 +46,18 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* ---------------- Profil ---------------- */
 const DEFPROF={eq:{chair:true,table:false,stairs:false,db:[],kb:[],bb:0,bench:false,rack:false,lm:false,loop:false,band:false,bar:false,dips:false,trx:false,rope:false,cable:false},freq:3,dur:15,cardio:'run',cardioN:1,level:'fort'};
 const KILIANPROF={eq:{chair:true,table:true,stairs:true,db:[5,10,15],kb:[],bb:0,bench:false,rack:false,lm:false,loop:true,band:false,bar:true,dips:true,trx:false,rope:false},freq:3,dur:15,cardio:'run',cardioN:1,level:'fort'};
-const prof=()=>S.profile||DEFPROF;
-function has(k){const e=prof().eq;if(k==='db'||k==='kb')return (e[k]||[]).length>0;if(k==='bb')return (e.bb||0)>0;return !!e[k];}
+const prof=()=>{const p=S.profile||DEFPROF;if(curLoc()==='gym'){const g=p.gym||{};return {...p,eq:g.eq||window.GYM_EQ_DEF,dur:g.dur||60,gym:true};}return p;};
+/* Orte (5.11): Zuhause und Studio mit je eigener Ausrüstung und eigener Übungsauswahl; Fortschritt hängt an der Übung */
+function curLoc(){const w=(S&&S.profile&&S.profile.where)||'home';if(w==='home'||w==='gym')return w;return S.loc==='gym'?'gym':'home';}
+function syncLoc(){const l=curLoc(),o=S.planLoc||'home';if(l===o)return;S.planBy=S.planBy||{};S.planBy[o]={plan:S.plan,ord:S.ord};const n=S.planBy[l]||{};S.plan=n.plan||null;S.ord=n.ord||{};S.planLoc=l;S.week=null;}
+function setLoc(l){if(curLoc()===l)return;S.loc=l;syncLoc();SESS=sessList();ensurePlan();save();}
+function has(k){if(k==='machine')return true;const e=prof().eq;if(k==='db'||k==='kb')return (e[k]||[]).length>0;if(k==='bb')return (e.bb||0)>0;return !!e[k];}
 function allowed(id){if(!EX[id])return false;const r=(window.REQ||{})[id];if(r&&r.rq&&!r.rq.some(g=>g.every(has)))return false;
   return true;}
 function loadSrc(id){const r=(window.REQ||{})[id];if(!r||!r.load)return null;return r.load.find(has)||null;}
-function cfgOf(p){const m={10:{stations:4,rounds:2,warm:false},15:{stations:4,rounds:3,warm:true},20:{stations:5,rounds:3,warm:true},30:{stations:6,rounds:3,warm:true},45:{stations:8,rounds:4,warm:true,rest:30,rrest:90},60:{stations:10,rounds:4,warm:true,rest:30,rrest:90}}[p.dur]||{stations:4,rounds:3,warm:true};
+function cfgOf(p){if(p.gym){const g={30:{stations:4,rounds:3},45:{stations:5,rounds:3},60:{stations:6,rounds:3},75:{stations:7,rounds:3},90:{stations:8,rounds:3}}[p.dur]||{stations:6,rounds:3};
+  const c={...g,warm:true,rest:90,rrest:90};if(p.level==='ein')c.rounds=2;c.auto=c.rounds;const o=S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
+  const m={10:{stations:4,rounds:2,warm:false},15:{stations:4,rounds:3,warm:true},20:{stations:5,rounds:3,warm:true},30:{stations:6,rounds:3,warm:true},45:{stations:8,rounds:4,warm:true,rest:30,rrest:90},60:{stations:10,rounds:4,warm:true,rest:30,rrest:90}}[p.dur]||{stations:4,rounds:3,warm:true};
   const c={...m};if(p.level==='ein'&&p.dur<=20)c.rounds=Math.max(2,c.rounds-1);
   c.auto=c.rounds;const o=typeof S!=='undefined'&&S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
 /* geschätzte Dauer, wenn die Satzzahl von der Automatik abweicht */
@@ -76,7 +82,7 @@ function paceFactor(){const r=(S.sessions||[]).filter(x=>x.est&&x.min&&!x.short)
 function estMin(p,sid){sid=sid||(SESS.find(x=>!x.run)||{}).id;return Math.max(4,Math.round(rawEst(sid)*paceFactor()/60));}
 let SESS=[],SESS_ALL=[];
 function sessList(){const p=prof(),c=cfgOf(p);const seen={};
-  const full=(WEEK_T[p.freq]||WEEK_T[3]).map(k=>{const t=SESS_T.find(x=>x.id===k)||SPLIT_T[k];seen[k]=(seen[k]||0)+1;
+  const full=(WEEK_T[p.freq]||WEEK_T[3]).map(k=>{const t=(p.gym&&window.GYM_T&&GYM_T[k])||SESS_T.find(x=>x.id===k)||SPLIT_T[k];seen[k]=(seen[k]||0)+1;
     const id=seen[k]>1?k+String.fromCharCode(96+seen[k]):k;
     return {...t,id,name:t.name+(seen[k]>1?' ('+seen[k]+'.)':'')};});
   SESS_ALL=full; // alle Stationen der Vorlage: Plan deckt auch längere Tage ab
@@ -115,6 +121,8 @@ function weight(id,slot,prev,prev2){
   const rq=(window.REQ||{})[id];
   if(loadSrc(id))w*=4;else if(rq&&rq.rq&&rq.rq.some(g=>g.every(has)&&g.some(k=>k!=='chair')))w*=1.6;
   if(prof().level==='ein'&&(window.ADVANCED||[]).includes(id))w*=0.05;
+  if(S.settings.back&&(window.BACKCARE||[]).includes(id))w*=0.03;
+  if(prof().gym&&!(rq&&rq.rq))w*=0.3; // im Studio: Körpergewichts-Heimübungen nur, wenn nichts Besseres da ist
   if(prev&&prev[slot]===id){w*=rateOf(id)===1?1:0.3; if(prev2&&prev2[slot]===id)w*=0.05;}
   return w;
 }
@@ -128,6 +136,7 @@ function pickFor(slot,pool,used,seed,prev,prev2,sel){
   const inSess=new Set(Object.entries(sel||(S.plan&&S.plan.sel)||{}).filter(([k,v])=>k.split('.')[0]===sid&&k!==slot&&v).map(([,v])=>v));
   const ok=id=>!inSess.has(id);
   let ids=poolIds(pool,stKey).filter(id=>ok(id)&&!used.has(id));
+  if(!ids.length&&/^g[A-Z]/.test(pool||''))ids=poolIds(pool,stKey).filter(ok); // Studio: lieber dieselbe Übung in zwei Einheiten als eine fremde
   if(!ids.length)for(const fp of fbOf(stKey,pool)){ids=(POOLS[fp]||[]).filter(id=>allowed(id)&&ok(id)&&!used.has(id));if(ids.length)break;}
   if(!ids.length)ids=poolIds(pool,stKey).filter(ok);
   if(!ids.length)for(const fp of fbOf(stKey,pool)){ids=(POOLS[fp]||[]).filter(id=>allowed(id)&&ok(id));if(ids.length)break;}
@@ -145,6 +154,7 @@ function newPlan(b){
   S.plan={block:b,sel,prev,user:{},checkedWk:WK};
 }
 function ensurePlan(){
+  syncLoc();
   const b=curBlock();
   if(!S.plan||S.plan.block!==b)newPlan(b);
   if(S.plan.checkedWk!==WK){
@@ -158,7 +168,7 @@ function ensurePlan(){
   }
   { // fehlende oder mit der Ausrüstung nicht mehr machbare Slots neu füllen
     const used=new Set(Object.values(S.plan.sel));
-    for(const sl of slotsAll()){const id=S.plan.sel[sl.slot];if(!id||!allowed(id)){used.delete(id);const n=pickFor(sl.slot,sl.pool,used,'f'+WK,S.plan.prev,null);S.plan.sel[sl.slot]=n;if(n)used.add(n);}}
+    for(const sl of slotsAll()){const id=S.plan.sel[sl.slot];const pl=POOLS[sl.pool];if(!id||!allowed(id)||(pl&&!pl.includes(id)&&!fbOf(sl.slot.split('.')[1],sl.pool).some(fp=>(POOLS[fp]||[]).includes(id)))){used.delete(id);const n=pickFor(sl.slot,sl.pool,used,'f'+WK,S.plan.prev,null);S.plan.sel[sl.slot]=n;if(n)used.add(n);}}
   }
   const ctype=prof().cardio;
   if(S.week&&S.week.wk===WK&&ctype&&ctype!=='none'&&S.week.ctype!==ctype)S.week=null;
@@ -450,8 +460,9 @@ function renderHome(){
    <div class="weekbar"><div class="ring">${ringSvg(Math.min(1,cnt/tot),cnt>=goal?'var(--good)':'var(--accent)')}<b>${cnt}/${tot}</b></div>
      <div style="flex:1"><div class="wkpills">${SESS.map(s=>`<span class="pill ${dn[s.id]?'done':''}">${dn[s.id]?I.check:''}${s.run?esc(s.name):s.name.replace('Ganzkörper ','')}</span>`).join('')}</div>
      <div class="wkmeta"><span>Ziel: ${goal} von ${tot}</span><span>${streak()} ${streak()===1?'Woche':'Wochen'} in Folge</span></div></div></div>
+   ${(S.profile&&S.profile.where==='both')?`<div class="locseg"><button class="${curLoc()==='home'?'on':''}" data-loc="home">Zuhause</button><button class="${curLoc()==='gym'?'on':''}" data-loc="gym">Im Studio</button></div>`:''}
    ${main}
-   <h2>Diese Woche</h2>
+   <h2>Diese Woche${curLoc()==='gym'&&S.profile.where==='both'?' · Studio':''}</h2>
    <div class="slist">${SESS.map(s=>{const done=dn[s.id];
      if(s.run){const x=EX[runIdOf(s.id)];const cd=CARDIO[s.ctype]||CARDIO.run;return `<button class="srow ${done?'done':''}" data-sess="${s.id}"><div class="minis"><div class="mini" data-fig="${cd.fig}" ${cd.nodb?'data-nodb="1"':''} data-aspect="1" data-still="0.3"></div></div><div class="t"><b>${esc(s.name)}</b><span>${esc(x.n)} · ${esc(x.tgt)}</span></div><div class="ok">${I.check}</div></button>`;}
      const ex=sessEx(s.id);return `<button class="srow ${done?'done':''}" data-sess="${s.id}"><div class="minis">${ex.map(e=>`<div class="mini" data-fig="${e.id}" data-aspect="1" data-still="0.35"></div>`).join('')}</div><div class="t"><b>${esc(s.name)}</b><span>${done?'Erledigt '+fmtD(done):esc(ex.map(e=>EX[e.id].n).join(', '))}</span></div><div class="ok">${I.check}</div></button>`;}).join('')}</div>
@@ -462,6 +473,7 @@ function renderHome(){
   $('#gear').onclick=openSettings;
   $('#custb').onclick=()=>custSheet(CST&&CST.d===TODAY);
   const pb=$('#plansb');if(pb)pb.onclick=()=>plansSheet();
+  $$('#v-home [data-loc]').forEach(b=>b.onclick=()=>{setLoc(b.dataset.loc);renderHome();toast(b.dataset.loc==='gym'?'Studio: Übungen für die Geräte dort.':'Zuhause: deine Ausrüstung.');});
   $$('#v-home [data-dur]').forEach(b=>b.onclick=()=>durSheet(b.dataset.dur));
   $$('#v-home [data-start]').forEach(b=>b.onclick=()=>{audio();isRun(b.dataset.start)?startRun(b.dataset.start):startSession(b.dataset.start,false);});
   $$('#v-home [data-short]').forEach(b=>b.onclick=()=>{audio();startSession(b.dataset.short,true);});
@@ -596,6 +608,9 @@ function openSettings(){
   const p=prof();const eqn=EQUIP.flatMap(g=>g[1]).filter(([k])=>has(k)).map(([,l])=>l);
   openSheet(`<h3>Einstellungen</h3><div style="height:14px"></div>
    <div class="setrow"><div><b>Ausrüstung und Plan</b><span>${p.freq}× Kraft à ${p.dur} Min${p.cardio!=='none'?' · '+p.cardioN+'× '+CARDIO[p.cardio].label:''} · ${esc(eqn.length?eqn.join(', '):'nur Körpergewicht')}</span></div><button class="chip" id="plan">Ändern</button></div>
+   <div class="setrow col"><div><b>Trainingsort</b><span>Bei „Beides“ wählst du auf der Startseite, wo du heute trainierst. Fortschritt und Gewichte bleiben gemeinsam.</span></div><div class="seg">${[['home','Zuhause'],['gym','Studio'],['both','Beides']].map(([v,l])=>`<button data-where="${v}" class="${((S.profile&&S.profile.where)||'home')===v?'on':''}">${l}</button>`).join('')}</div></div>
+   ${((S.profile&&S.profile.where)||'home')!=='home'?`<div class="setrow"><div><b>Studio</b><span>${(S.profile.gym&&S.profile.gym.dur)||60} Min · ${Object.entries((S.profile.gym&&S.profile.gym.eq)||GYM_EQ_DEF).filter(([k,v])=>v&&(!Array.isArray(v)||v.length)&&GYM_EQUIP.some(g=>g[1].some(x=>x[0]===k))).length} Geräte</span></div><button class="chip" id="gymeq">Ändern</button></div>`:''}
+   <div class="setrow"><div><b>Rücken schonen</b><span>Übungen mit viel Last auf der Wirbelsäule oder über Kopf im Stehen kommen kaum noch vor (z. B. Langhantel-Kniebeuge, Schulterdrücken stehend, Dips). Wirkt ab der nächsten Neuauswahl.</span></div>${seg('back',[[true,'An'],[false,'Aus']])}</div>
    ${isStandalone()?'':`<div class="setrow"><div><b>Als App installieren</b><span>Icon auf den Home-Bildschirm, startet ohne Browser</span></div><button class="chip" id="inst">Anleitung</button></div>`}
    <div class="setrow"><div><b>Sätze pro Übung</b><span>Auto = passend zur Dauer (${cfgOf(p).auto}). Eine Einheit dauert so ≈${estMin(p)} Min${(S.sessions||[]).filter(x=>x.est).length>=2?' (nach deinem Tempo)':''}.</span></div>${seg('sets',[['auto','Auto'],[2,'2'],[3,'3'],[4,'4']])}</div>
    <div class="setrow"><div><b>Ausführung</b><span>Zirkel ist schneller, Sätze ruhiger</span></div>${seg('mode',[['zirkel','Zirkel'],['saetze','Sätze']])}</div>
@@ -606,10 +621,12 @@ function openSettings(){
    <div class="setrow"><div><b>Daten</b><span>Sichern und auf anderem Gerät laden</span></div><div style="display:flex;gap:6px"><button class="chip" id="exp">Sichern</button><button class="chip" id="imp">Laden</button></div></div>
    <input type="file" id="impf" accept="application/json,.json" style="display:none">
    ${window.CLOUD&&CLOUD.enabled?(CLOUD.user?`<div class="setrow"><div><b>Konto: ${esc(CLOUD.name||'')}</b><span>Daten werden synchronisiert</span></div><button class="chip" id="logout">Abmelden</button></div>`:`<div class="setrow"><div><b>Kein Konto</b><span>Daten nur auf diesem Gerät</span></div><button class="chip" id="login">Anmelden</button></div>`):''}
-   <div class="small" style="margin-top:10px">Version 5.5</div>`,
+   <div class="small" style="margin-top:10px">Version 5.11</div>`,
   sh=>{
     $$('[data-set]',sh).forEach(b=>b.onclick=()=>{let v=b.dataset.val;if(v==='true')v=true;else if(v==='false')v=false;else if(!isNaN(+v))v=+v;S.settings[b.dataset.set]=v;save();openSettings();renderHome();});
     $('#plan',sh).onclick=()=>{closeSheet();showWizard(true);};
+    $$('[data-where]',sh).forEach(b=>b.onclick=()=>{const w=b.dataset.where;S.profile.where=w;if(w!=='home'&&!S.profile.gym)S.profile.gym={eq:JSON.parse(JSON.stringify(GYM_EQ_DEF)),dur:60};if(w==='gym')S.loc='gym';if(w==='home')S.loc='home';SESS=sessList();ensurePlan();save();openSettings();renderHome();});
+    const ge=$('#gymeq',sh);if(ge)ge.onclick=()=>gymSheet();
     const ins=$('#inst',sh);if(ins)ins.onclick=()=>{closeSheet();setTimeout(showInstall,320);};
     const lo=$('#logout',sh);if(lo)lo.onclick=async()=>{await cloudPush();await CLOUD.signOut();localStorage.clear();location.reload();};
     const li=$('#login',sh);if(li)li.onclick=()=>{closeSheet();showLogin(true);};
@@ -629,14 +646,14 @@ function lastEntry(id){const es=LOG[id]||[];for(let i=es.length-1;i>=0;i--)if(es
 function startSession(sid,short){
   ensurePlan();
   const s=sessObj(sid);const ex=sessEx(sid);
-  const C=cfgOf(effProf(sid));const R=short?1:C.rounds;const mode=short?'zirkel':S.settings.mode;
+  const C=cfgOf(effProf(sid));const R=short?1:C.rounds;const mode=short?'zirkel':curLoc()==='gym'?'saetze':S.settings.mode;
   const steps=[];
   if(S.settings.warm&&C.warm&&!short)WARMUP.forEach((w,i)=>steps.push({k:'warm',i,w}));
   if(mode==='zirkel'){
     for(let r=1;r<=R;r++)ex.forEach((e,i)=>{steps.push({k:'ex',id:e.id,slot:e.slot,st:i,r,R,n:ex.length});
       const lastSt=i===ex.length-1;if(!(lastSt&&r===R))steps.push({k:'rest',t:lastSt?(short?45:C.rrest||45):(short?15:C.rest||15),round:lastSt});});
   }else{
-    ex.forEach((e,i)=>{for(let r=1;r<=R;r++){steps.push({k:'ex',id:e.id,slot:e.slot,st:i,r,R,n:ex.length});if(!(i===ex.length-1&&r===R))steps.push({k:'rest',t:r===R?60:75});}});
+    ex.forEach((e,i)=>{for(let r=1;r<=R;r++){steps.push({k:'ex',id:e.id,slot:e.slot,st:i,r,R,n:ex.length});if(!(i===ex.length-1&&r===R))steps.push({k:'rest',t:C.rest>=90?90:(r===R?60:75)});}});
   }
   if(!short&&sid!=='CUST'&&S.week.bonus[sid]&&S.week.bonus[sid].id&&!ex.some(e=>e.id===S.week.bonus[sid].id))steps.push({k:'bonus',id:S.week.bonus[sid].id,theme:S.week.bonus[sid].theme});
   steps.push({k:'end'});
@@ -781,7 +798,7 @@ function stepEx(st){
     <div class="pl-cues">${x.c.map(c=>`<div>· ${esc(c)}</div>`).join('')}${x.e?`<div class="pl-warn">Achtung: ${esc(x.e)}</div>`:''}</div>
     <div class="pl-tools"><button class="th up ${rateOf(id)===1?'on':''}" data-rate="1" data-id="${id}">${I.up}</button><button class="th down ${rateOf(id)===-1?'on':''}" data-rate="-1" data-id="${id}">${I.down}</button><button id="swp">${I.swap} Tauschen</button><button id="skp">${I.skip} Überspringen</button><button id="inf">${I.info}</button></div>`,
    (time?`<div class="timer"><button class="iconbtn" id="tm">−</button><div class="tring" id="tr">${ringT(1)}<b id="tv">${mmss(P.val)}</b></div><button class="iconbtn" id="tp">+</button>${x.side?'<div class="tside" id="tsd">Seite 1</div>':''}</div>`
-         :`${loadSrc(id)?`<div class="kgrow" id="kgrow"><span class="kgl">${loadSrc(id)==='bb'?'kg gesamt':loadSrc(id)==='smith'?'kg Scheiben':loadSrc(id)==='lm'?'kg':x.n2?'kg je Hantel':'kg'}</span><div class="kgch">${kgChips(weights(id),P.kg)}</div></div>`:''}
+         :`${loadSrc(id)?`<div class="kgrow" id="kgrow"><span class="kgl">${loadSrc(id)==='bb'?'kg gesamt':loadSrc(id)==='smith'?'kg Scheiben':loadSrc(id)==='machine'?'kg am Gerät':loadSrc(id)==='lm'?'kg':x.n2?'kg je Hantel':'kg'}</span><div class="kgch">${kgChips(weights(id),P.kg)}</div></div>`:''}
            <div class="logger"><div class="step"><button id="vm">−</button><div class="val"><b id="vv">${P.val}</b><span>Wdh${x.side?' / Seite':''}</span></div><button id="vp">+</button></div></div>`)+
     `${setGrid(id,st)}
      <button class="bigbtn" id="done">${time?I.play+' Start':I.check+' Satz fertig'}</button>`);
@@ -821,6 +838,7 @@ function stepEx(st){
 }
 function weights(id){const src=id?loadSrc(id):'db';const e=prof().eq;let w=[0];
   if(src==='db')w=w.concat(e.db||[]);else if(src==='kb')w=w.concat(e.kb||[]);else if(src==='bb'){for(let k=20;k<=(e.bb||0);k+=5)w.push(k);}
+  else if(src==='machine'){for(let k=5;k<=150;k+=2.5)w.push(k);}
   else if(src==='smith'){for(let k=5;k<=160;k+=5)w.push(k);}
   else if(src==='cable')w=w.concat([5,7.5,10,12.5,15,17.5,20,22.5,25,27.5,30,35,40,45,50]);
   else if(src==='lm'){const mx=Math.max(0,(e.bb||0)-20);w=w.concat([2.5,5,7.5,10,12.5,15,17.5,20,25,30,35,40].filter(k=>k<=mx));}
@@ -1031,6 +1049,16 @@ function custSheet(resume,opt){
   };
   draw();
 }
+/* Studio-Ausrüstung und Dauer */
+function gymSheet(){const g=S.profile.gym||(S.profile.gym={eq:JSON.parse(JSON.stringify(GYM_EQ_DEF)),dur:60});
+  const on=k=>{const v=g.eq[k];return Array.isArray(v)?v.length>0:k==='bb'?(v||0)>0:!!v;};
+  openSheet(`<h3>Dein Studio</h3><div class="small" style="margin:4px 0 12px">Was es in fast jedem Studio gibt, ist vorausgewählt. Fehlt ein Gerät, nimmt die App automatisch eine Ersatzübung.</div>
+    <h2>Dauer pro Einheit</h2><div class="segs">${[45,60,75,90].map(d=>`<button class="${d===(g.dur||60)?'on':''}" data-gd="${d}">${d}</button>`).join('')}</div>
+    ${GYM_EQUIP.map(([t,items])=>`<h2>${esc(t)}</h2><div class="gymeq">${items.map(([k,l,sub])=>`<button class="geq ${on(k)?'on':''}" data-ge="${k}"><i>${I.check}</i><b>${esc(l)}</b>${sub?`<span>${esc(sub)}</span>`:''}</button>`).join('')}</div>`).join('')}`,
+  sh=>{$$('[data-gd]',sh).forEach(b=>b.onclick=()=>{g.dur=+b.dataset.gd;upd();});
+    $$('[data-ge]',sh).forEach(b=>b.onclick=()=>{const k=b.dataset.ge,d=GYM_EQ_DEF[k];if(Array.isArray(d))g.eq[k]=on(k)?[]:d.slice();else if(k==='bb')g.eq.bb=on(k)?0:120;else g.eq[k]=!on(k);upd();});});
+  function upd(){const y=$('#sheet').scrollTop;save();if(curLoc()==='gym'){SESS=sessList();ensurePlan();renderHome();}gymSheet();$('#sheet').scrollTop=y;}
+}
 /* Meine Pläne: Übersicht, Löschen, Woche aus eigenen Plänen */
 function weekSets(ids){const out={};GROUPS.forEach(([g])=>out[g]=0);
   for(const pid of ids){const pl=planById(pid);if(!pl)continue;const R=cfgOf({...prof(),dur:pl.dur}).rounds;
@@ -1226,8 +1254,9 @@ function showWizard(edit){
     if(step===-1){h=`<div class="date">Willkommen${window.CLOUD&&CLOUD.name?', '+esc(CLOUD.name):''}</div><h1>Kurz einrichten</h1>
       <p class="lead">Drei Fragen, dann steht dein Plan: kurze Ganzkörper-Einheiten mit Übungen, die zu deiner Ausrüstung passen. Jede Übung ist animiert und hat ein Video. Was dir nicht gefällt, wählst du mit Daumen runter ab.</p>
       <button class="bigbtn" id="wn">Los geht's</button>`;}
-    else if(step===0){h=`<div class="date">Schritt 1 von 3</div><h1>Was hast du zu Hause?</h1><p class="lead">Tippe alles an, was du nutzen kannst. Boden, Wand, Tür und ein Handtuch setzen wir voraus. Ohne alles geht es auch.</p>
-      ${EQUIP.map(([g,items])=>`<h2>${esc(g)}</h2><div class="eqgrid">${items.map(([k,l,sub,ch])=>{const on=(k==='db'||k==='kb')?(W.eq[k]||[]).length>0:k==='bb'?(W.eq.bb||0)>0:!!W.eq[k];
+    else if(step===0){h=`<div class="date">Schritt 1 von 3</div><h1>Wo trainierst du?</h1><div class="opts g3">${[['home','Zuhause'],['gym','Im Studio'],['both','Beides']].map(([v,l])=>opt('where',v,l,W.where||'home')).join('')}</div>
+      ${(W.where||'home')==='gym'?`<p class="lead" style="margin-top:14px">Für das Studio sind die üblichen Geräte vorausgewählt. Anpassen kannst du das später in den Einstellungen unter „Studio“.</p>`:`<h2 style="margin-top:18px">Was hast du zu Hause?</h2><p class="lead">Tippe alles an, was du nutzen kannst. Boden, Wand, Tür und ein Handtuch setzen wir voraus. Ohne alles geht es auch.${W.where==='both'?' Die Studio-Geräte sind schon vorausgewählt.':''}</p>`}
+      ${(W.where||'home')==='gym'?'':EQUIP.map(([g,items])=>`<h2>${esc(g)}</h2><div class="eqgrid">${items.map(([k,l,sub,ch])=>{const on=(k==='db'||k==='kb')?(W.eq[k]||[]).length>0:k==='bb'?(W.eq.bb||0)>0:!!W.eq[k];
         return `<div class="eq ${on?'on':''}"><button class="eqb" data-eq="${k}"><b>${esc(l)}</b>${sub?`<span>${esc(sub)}</span>`:''}<i>${I.check}</i></button>
         ${ch&&on?`<div class="eqch">${k==='bb'?ch.map(w=>`<button class="${W.eq.bb===w?'on':''}" data-bb="${w}">${w} kg</button>`).join(''):ch.map(w=>`<button class="${(W.eq[k]||[]).includes(w)?'on':''}" data-w="${k}:${w}">${w}</button>`).join('')}</div>${k!=='bb'?'<div class="eqhint">kg pro Stück. Verstellbare Hanteln: alle einstellbaren Gewichte antippen.</div>':''}`:''}</div>`;}).join('')}</div>`).join('')}
       <button class="bigbtn" id="wn">Weiter</button>`;}
@@ -1254,7 +1283,7 @@ function showWizard(edit){
     $$('[data-bb]',el).forEach(b=>b.onclick=()=>{W.eq.bb=+b.dataset.bb;const y=el.scrollTop;draw();el.scrollTop=y;});
     $$('[data-k]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.k;let v=b.dataset.v;if(!isNaN(+v))v=+v;W[k]=v;if(k==='cardio'&&v==='rope')W.eq.rope=true;draw();});
   };
-  const finish=()=>{const first=!S.profile;S.profile=W;if(first){S.epoch=ymd(monday(NOW()));S.plan=null;}
+  const finish=()=>{const first=!S.profile;if((W.where||'home')!=='home'&&!W.gym)W.gym={eq:JSON.parse(JSON.stringify(GYM_EQ_DEF)),dur:60};if(W.where==='gym')S.loc='gym';else if(W.where!=='both')S.loc='home';S.profile=W;if(first){S.epoch=ymd(monday(NOW()));S.plan=null;}
     SESS=sessList();if(first)newPlan(curBlock());S.week=null;ensurePlan();save();el.classList.remove('on');
     if(!BOOTED){BOOTED=true;setTab('home');}else renderAll();toast(first?'Dein Plan steht.':'Plan angepasst.');};
   draw();

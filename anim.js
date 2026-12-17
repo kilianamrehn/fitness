@@ -155,7 +155,7 @@
     }
     return o;
   }
-  function pt(P,x){return Array.isArray(x)?x:P[x];}
+  function pt(P,x){if(Array.isArray(x))return x;if(x&&typeof x==='object'){const b=P[x.j];return [b[0]+(x.dx||0),b[1]+(x.dy||0)];}return P[x];}
   function dumbbell(p,o,size){
     const s=size||1;
     if(o==='end'){
@@ -212,6 +212,11 @@
       case 'towel': {const a=pt(P,pr.from),b=pt(P,pr.to);return `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="#cfc4b3" stroke-width="5" stroke-linecap="round"/>`;}
       case 'rope': {const a=pt(P,'ha1'),b=pt(P,'ha2');const y=pr.y;const mid=[(a[0]+b[0])/2,pr.up?Math.min(a[1],b[1])-60:y];return `<path d="M${f(a[0])} ${f(a[1])}Q${f(mid[0])} ${f(mid[1]+(pr.up?-20:12))} ${f(b[0])} ${f(b[1])}" fill="none" stroke="${C.band}" stroke-width="2.2"/>`;}
       case 'step': return `<rect x="${f(pr.x)}" y="${f(pr.y)}" width="${f(pr.w)}" height="${f(pr.h)}" rx="2" fill="#e6dfd2" stroke="${C.line}" stroke-width="2"/>`;
+      // Studio (5.11): rail = Rahmen/Polster als dicke Linie, pad = rundes Polster, cable = Seilzug mit Rolle, stack = Gewichtsstapel
+      case 'rail': {const a=pt(P,pr.a),b=pt(P,pr.b);return `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${pr.c==='pad'?C.eq2:C.line}" stroke-width="${f(pr.w||5)}" stroke-linecap="round"/>`;}
+      case 'pad': {const a=pt(P,pr.j);return `<circle cx="${f(a[0])}" cy="${f(a[1])}" r="${f(pr.r||5)}" fill="${C.eq2}"/>`;}
+      case 'cable': {const a=pt(P,pr.from),b=pt(P,pr.to);return `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${C.eq}" stroke-width="1.6"/><circle cx="${f(b[0])}" cy="${f(b[1])}" r="4" fill="none" stroke="${C.line}" stroke-width="2.5"/>`+(pr.grip?`<circle cx="${f(a[0])}" cy="${f(a[1])}" r="2.6" fill="${C.eq}"/>`:'');}
+      case 'stack': return `<rect x="${f(pr.x)}" y="${f(pr.y)}" width="${f(pr.w||12)}" height="${f(pr.h||30)}" rx="2" fill="#e6dfd2" stroke="${C.line}" stroke-width="2"/>`+(pr.top?`<line x1="${f(pr.x+(pr.w||12)/2)}" y1="${f(pr.top)}" x2="${f(pr.x+(pr.w||12)/2)}" y2="${f(pr.y)}" stroke="${C.line}" stroke-width="3"/>`:'');
       case 'arrow': {const a=pr.from,b=pr.to;return `<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${C.hl}" stroke-width="2" stroke-dasharray="3 4" stroke-linecap="round" opacity=".6"/>`;}
     }
     return '';
@@ -222,9 +227,9 @@
     const hl=ex.hl||[];
     const props=(ex.props||[]).filter(p=>!p.on||p.on.includes(P._fi||0)); // on:[Frame-Indizes] = Requisite nur in diesen Frames (inkl. Übergang zum nächsten)
     const HELD=['db','kb','bb','lm'];
-    const back=props.filter(p=>!p.layer&&!HELD.includes(p.t)&&!['band','loop','towel','rope'].includes(p.t)||p.layer==='back');
+    const back=props.filter(p=>!p.layer&&!HELD.includes(p.t)&&!['band','loop','towel','rope','cable'].includes(p.t)||p.layer==='back');
     const by=j=>props.filter(p=>HELD.includes(p.t)&&typeof (p.j||'ha1')==='string'&&(p.j||'ha1').endsWith(j)&&p.layer!=='back'&&p.layer!=='front');
-    const fronts=props.filter(p=>p.layer==='front'||(['band','loop','towel','rope'].includes(p.t)&&!p.layer)||(HELD.includes(p.t)&&Array.isArray(p.j)&&!p.layer));
+    const fronts=props.filter(p=>p.layer==='front'||(['band','loop','towel','rope','cable'].includes(p.t)&&!p.layer)||(HELD.includes(p.t)&&Array.isArray(p.j)&&!p.layer));
     let o='';
     // Schatten
     if(ex.floor!==undefined){const xs=[P.an1[0],P.an2[0],P.pelvis[0]];const cx=(Math.min(...xs)+Math.max(...xs))/2;const w=Math.max(28,(Math.max(...xs)-Math.min(...xs))/2+18);o+=`<ellipse cx="${cx.toFixed(1)}" cy="${(ex.floor+1).toFixed(1)}" rx="${w.toFixed(1)}" ry="4" fill="${C.shadow}"/>`;}
@@ -260,6 +265,10 @@
       if(p.t==='wall'){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x+8);}
       if(p.t==='door'){x0=Math.min(x0,p.x-6);x1=Math.max(x1,p.x+6);}
       if(p.t==='post'){x0=Math.min(x0,p.x-4);x1=Math.max(x1,p.x+4);y0=Math.min(y0,p.y1);}
+      if(p.t==='rail')for(const q of [p.a,p.b])if(Array.isArray(q)){x0=Math.min(x0,q[0]-4);x1=Math.max(x1,q[0]+4);y0=Math.min(y0,q[1]-4);y1=Math.max(y1,q[1]+4);}
+      if(p.t==='pad'&&Array.isArray(p.j)){x0=Math.min(x0,p.j[0]-(p.r||5));x1=Math.max(x1,p.j[0]+(p.r||5));y0=Math.min(y0,p.j[1]-(p.r||5));}
+      if(p.t==='cable'&&Array.isArray(p.to)){x0=Math.min(x0,p.to[0]-6);x1=Math.max(x1,p.to[0]+6);y0=Math.min(y0,p.to[1]-6);y1=Math.max(y1,p.to[1]+6);}
+      if(p.t==='stack'){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x+(p.w||12));y0=Math.min(y0,p.top!==undefined?p.top:p.y);}
     }
     if(ex.floor!==undefined)y1=Math.max(y1,ex.floor+8);
     return [x0,y0,x1,y1];
