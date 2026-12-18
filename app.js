@@ -95,8 +95,11 @@ const isRun=sid=>/^RUN/.test(sid);
 const runIdOf=sid=>sid==='RUN2'?S.week.run2:S.week.run;
 function goalOf(){const n=SESS.filter(x=>!x.run).length;return Math.max(1,n);}
 /* Ziel je Woche: gilt das Ziel, das in der Woche eingestellt war. Alte Wochen ohne Eintrag: höchstens 2. */
-function wGoal(k){if(!k||k===WK)return goalOf();const g=(S.wgoal||{})[k];return g||Math.min(goalOf(),2);}
-function snapGoal(k){S.wgoal=S.wgoal||{};k=k||WK;if(k===WK||!S.wgoal[k])S.wgoal[k]=k===WK?goalOf():Math.min(goalOf(),2);}
+function wGoal(k){if(!k||k===WK)return goalOf();const g=(S.wgoal||{})[k];return g||goalOf();}
+function snapGoal(k){S.wgoal=S.wgoal||{};k=k||WK;if(k===WK||!S.wgoal[k])S.wgoal[k]=goalOf();}
+/* Einmalig: alte Wochen ohne gespeichertes Ziel festschreiben. Woche mit mindestens aktuellem Ziel: aktuelles Ziel.
+   Sonst höchstens 2 (die meisten hatten vorher 2 oder weniger eingestellt). Danach ändert sich nichts mehr rückwirkend. */
+function freezeGoals(){if(S.migGoal)return;S.wgoal=S.wgoal||{};const g=goalOf();for(const k of Object.keys(HISTORY)){if(k>=WK||S.wgoal[k])continue;const v=HISTORY[k]||0;S.wgoal[k]=v>=g?g:Math.min(g,2);}S.migGoal=1;}
 function weekMet(k){return (HISTORY[k]||0)>=wGoal(k);}
 function weekOver(k){return Math.max(0,(HISTORY[k]||0)-wGoal(k));}
 
@@ -182,7 +185,7 @@ function ensurePlan(){
   if(!S.week||S.week.wk!==WK){
     const r=rng(hash('wk'+WK)), bonus={};
     SESS.filter(s=>!s.run).forEach((s,i)=>{
-      const wn=weeksSinceEpoch(NOW());const th=BONUS_THEMES[(i+wn)%BONUS_THEMES.length];
+      const wn=weeksSinceEpoch(NOW());const th=BONUS_THEMES[(((i+wn)%BONUS_THEMES.length)+BONUS_THEMES.length)%BONUS_THEMES.length];
       let ids=POOLS[th[0]].filter(allowed);if(!ids.length)ids=POOLS.mob.filter(allowed);const ws=ids.map(id=>rateOf(id)===-1?0:(rateOf(id)===1?3:1));
       bonus[s.id]={id:wpick(ids,ws.every(w=>!w)?ids.map(()=>1):ws,r),theme:th[1]};
     });
@@ -213,7 +216,7 @@ function weekCount(k){k=k||WK;return Object.keys(S.done[k]||{}).filter(id=>!isRu
 function addExtra(info){S.extra=S.extra||{};S.extra[WK]=extraWk()+1;if(info){S.extraAs=S.extraAs||{};(S.extraAs[WK]=S.extraAs[WK]||[]).push(info);}snapGoal();HISTORY[WK]=weekCount();save();}
 function markDone(sid,info){doneWk()[sid]=TODAY;if(info){S.doneAs=S.doneAs||{};(S.doneAs[WK]=S.doneAs[WK]||{})[sid]=info;}snapGoal();HISTORY[WK]=weekCount();save();}
 function markDoneOn(sid,d){const k=wkKey(parseYmd(d));const w=S.done[k]||(S.done[k]={});w[sid]=d;snapGoal(k);HISTORY[k]=weekCount(k);save();}
-function unmarkDone(sid){const w=doneWk();const d=w[sid];if(!d)return;delete w[sid];HISTORY[WK]=weekCount();
+function unmarkDone(sid){const w=doneWk();const d=w[sid];if(!d)return;delete w[sid];if(S.doneAs&&S.doneAs[WK])delete S.doneAs[WK][sid];HISTORY[WK]=weekCount();
   const i=(S.sessions||[]).map((x,j)=>x.sid===sid&&x.d===d&&x.manual?j:-1).filter(j=>j>=0).pop();if(i!=null&&i>=0)S.sessions.splice(i,1);save();}
 function logSheet(sid,back){
   const s=SESS.find(x=>x.id===sid);if(!s)return;
@@ -442,6 +445,7 @@ function streak(){let n=0;const d=monday(NOW());d.setDate(d.getDate()-7);for(let
 function bestStreak(){const ks=Object.keys(HISTORY).filter(k=>HISTORY[k]>0).sort();if(!ks.length)return 0;const d=monday(parseWk(ks[0]));let best=0,cur=0;for(let i=0;i<600;i++){const k=wkKey(d);if(k>WK)break;if(weekMet(k)){cur++;best=Math.max(best,cur);}else if(k!==WK)cur=0;d.setDate(d.getDate()+7);}return best;}
 function parseWk(k){const [y,w]=k.split('-W').map(Number);const d=new Date(y,0,4);const dd=(d.getDay()||7)-1;d.setDate(d.getDate()-dd+(w-1)*7);return d;}
 function extraTotal(){return Object.keys(HISTORY).reduce((a,k)=>a+weekOver(k),0);}
+function sessName(id){if(isMP(id)){const m=mpOf(id);return m?m.name:'Eigener Plan';}const t=(window.SESS_T||[]).find(x=>x.id===id)||(window.GYM_T||[]).find(x=>x.id===id);return t?t.name:'Training';}
 function doneInfo(sid,k){return ((S.doneAs||{})[k||WK]||{})[sid]||null;}
 function shortMin(sid){return Math.max(4,Math.round(sessEx(sid).length*1.2));}
 function sessCard(sid,sug){
@@ -464,7 +468,7 @@ function renderHome(){
   const dateStr=d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
   const sug=suggestion();
   let main='';
-  if(sug.kind==='complete'){main=cnt>goal?`<div class="next donecard goldcard"><div class="lbl">Über dem Ziel</div><div class="ttl">+${cnt-goal} diese Woche.</div><div class="sub">${cnt} Trainings bei einem Ziel von ${goal}. Jedes weitere zählt wieder extra.</div></div>`:`<div class="next donecard"><div class="lbl" style="color:#d8ecd0">Woche komplett</div><div class="ttl">Alles erledigt.</div><div class="sub" style="color:#d8ecd0">Nächste Woche geht es weiter. Wer mehr macht, bekommt es als Extra gutgeschrieben.</div></div>`;}
+  if(sug.kind==='complete'){main=cnt>goal?`<div class="next donecard goldcard"><div class="lbl">Über dem Ziel</div><div class="ttl">+${cnt-goal} diese Woche.</div><div class="sub">${cnt} Trainings bei einem Ziel von ${goal}. Jedes weitere zählt wieder extra.</div><div class="btnrow"><button class="btn sec" id="xtrab">${I.star} Noch ein Extra</button></div></div>`:`<div class="next donecard"><div class="lbl" style="color:#d8ecd0">Woche komplett</div><div class="ttl">Alles erledigt.</div><div class="sub" style="color:#d8ecd0">Jedes weitere Training diese Woche ist ein Extra und zählt in Gold.</div><div class="btnrow"><button class="btn sec" id="xtrab">${I.star} Extra-Training</button></div></div>`;}
   else if(sug.kind==='today'){
     main=`<div class="next donecard"><div class="lbl" style="color:#d8ecd0">Heute erledigt</div><div class="ttl">${sug.done.map(s=>{const inf=doneInfo(s);if(inf)return esc(inf.n);const x=SESS.find(z=>z.id===s)||(isMP(s)&&mpOf(s));return esc(x?x.name:'Training');}).join(' + ')} ${I.check.replace('<svg','<svg style="width:26px;height:26px;vertical-align:-3px"')}</div><div class="sub" style="color:#d8ecd0">${sug.next?'Als Nächstes: '+esc(SESS.find(x=>x.id===sug.next).name)+', am besten morgen.':'Woche fast geschafft.'}</div></div>`;
   }else main=sessCard(sug.sid,sug);
@@ -473,8 +477,8 @@ function renderHome(){
    <div class="top"><div><div class="date">${esc(dateStr)}</div><h1>Heute</h1></div><button class="iconbtn" id="gear" aria-label="Einstellungen">${I.gear}</button></div>
    ${!isStandalone()&&!S.settings.instSeen&&(S.sessions||[]).length>0?installCard():''}
    <div class="weekbar ${cnt>goal?'over':''}"><div class="ring">${ringSvg(Math.min(1,cnt/goal),cnt>goal?'#c9962b':cnt>=goal?'var(--good)':'var(--accent)')}<b>${Math.min(cnt,goal)}/${goal}</b>${cnt>goal?`<em class="ringplus">+${cnt-goal}</em>`:''}</div>
-     <div style="flex:1"><div class="wkpills">${SESS.map(s=>{const inf=doneInfo(s.id);return `<span class="pill ${dn[s.id]?'done':''}">${dn[s.id]?I.check:''}${inf?esc(inf.n.length>14?inf.n.split(' · ')[0]:inf.n):s.run?esc(s.name):s.name.replace('Ganzkörper ','')}</span>`;}).join('')}${cnt>goal?`<span class="pill extra gold">${I.star}+${cnt-goal} extra</span>`:''}</div>
-     <div class="wkmeta"><span>${cnt>goal?`Ziel geschafft, +${cnt-goal} extra`:cnt>=goal?'Wochenziel geschafft':`Wochenziel: ${goal} ${goal===1?"Training":"Trainings"}`}</span>${streak()?`<button class="streakchip" id="stk">${(()=>{const e=earnedBadges().filter(b=>b.k==='streak').pop();return e?badgeSvg(e,true,20):'';})()}${streak()} ${streak()===1?'Woche':'Wochen'} in Folge</button>`:''}</div></div></div>
+     <div style="flex:1"><div class="wkpills">${SESS.map(s=>{const inf=doneInfo(s.id);return `<span class="pill ${dn[s.id]?'done':''}">${dn[s.id]?I.check:''}${inf?esc(inf.n):s.run?esc(s.name):s.name.replace('Ganzkörper ','')}</span>`;}).join('')}${cnt>goal?`<span class="pill extra gold">${I.star}+${cnt-goal} extra</span>`:''}</div>
+     <div class="wkmeta"><span>${cnt>goal?`Ziel geschafft, +${cnt-goal} extra`:cnt>=goal?'Wochenziel geschafft':(streak()>0&&((NOW().getDay()+6)%7)>=3)?`Noch ${goal-cnt}, dann hält deine Serie`:`Wochenziel: ${goal} ${goal===1?"Training":"Trainings"}`}</span>${streak()?`<button class="streakchip" id="stk">${(()=>{const e=earnedBadges().filter(b=>b.k==='streak').pop();return e?badgeSvg(e,true,20):'';})()}${streak()} ${streak()===1?'Woche':'Wochen'} in Folge</button>`:''}</div></div></div>
    ${(S.profile&&S.profile.where==='both')?`<div class="locseg"><button class="${curLoc()==='home'?'on':''}" data-loc="home">Zuhause</button><button class="${curLoc()==='gym'?'on':''}" data-loc="gym">Im Studio</button></div>`:''}
    ${main}
    <h2>Diese Woche${curLoc()==='gym'&&S.profile.where==='both'?' · Studio':''}</h2>
@@ -482,13 +486,16 @@ function renderHome(){
      if(s.run){const x=EX[runIdOf(s.id)];const cd=CARDIO[s.ctype]||CARDIO.run;return `<button class="srow ${done?'done':''}" data-sess="${s.id}"><div class="minis"><div class="mini" data-fig="${cd.fig}" ${cd.nodb?'data-nodb="1"':''} data-aspect="1" data-still="0.3"></div></div><div class="t"><b>${esc(s.name)}</b><span>${esc(x.n)} · ${esc(x.tgt)}</span></div><div class="ok">${I.check}</div></button>`;}
      const inf=done?doneInfo(s.id):null;if(inf)return `<button class="srow done own" data-sess="${s.id}"><div class="minis">${(inf.ex||[]).filter(id=>EX[id]).map(id=>`<div class="mini" data-fig="${id}" data-aspect="1" data-still="0.35"></div>`).join('')}</div><div class="t"><b>${esc(inf.n)}</b><span>Eigenes Training statt ${esc(s.name)} ·&nbsp;${fmtD(done)}</span></div><div class="ok">${I.check}</div></button>`;
      const ex=sessEx(s.id);return `<button class="srow ${done?'done':''}" data-sess="${s.id}"><div class="minis">${ex.map(e=>`<div class="mini" data-fig="${e.id}" data-aspect="1" data-still="0.35"></div>`).join('')}</div><div class="t"><b>${esc(s.name)}</b><span>${done?'Erledigt '+fmtD(done):(s.sub?esc(s.sub).replace(/ · /g,' ·&nbsp;')+' ·&nbsp;':'')+'<span class="nw">'+ex.length+'&nbsp;Übungen</span>'}</span></div><div class="ok">${I.check}</div></button>`;}).join('')}</div>
-   ${(()=>{const xa=((S.extraAs||{})[WK]||[]).slice();const n=extraWk();while(xa.length<n)xa.push({n:'Zusatztraining'});return xa.slice(0,n).map(x=>`<div class="srow done extra"><div class="minis">${(x.ex||[]).filter(id=>EX[id]).map(id=>`<div class="mini" data-fig="${id}" data-aspect="1" data-still="0.35"></div>`).join('')}</div><div class="t"><b>${esc(x.n)}</b><span>Extra-Training</span></div><div class="ok">${I.star}</div></div>`).join('');})()}
+   ${(()=>{const orphan=Object.keys(dn).filter(id=>!isRun(id)&&!SESS.some(x=>x.id===id)).map(id=>({n:(doneInfo(id)||{}).n||sessName(id),d:dn[id],ex:(doneInfo(id)||{}).ex}));
+     const xa=((S.extraAs||{})[WK]||[]).slice();const n=extraWk();while(xa.length<n)xa.push({n:'Zusätzliches Training'});const rows=orphan.concat(xa.slice(0,n));const gold=Math.max(0,cnt-goal);
+     return rows.map((x,i)=>{const isGold=i>=rows.length-gold;return `<div class="srow done ${isGold?'extra':'plus'}"><div class="minis">${(x.ex||[]).filter(id=>EX[id]).map(id=>`<div class="mini" data-fig="${id}" data-aspect="1" data-still="0.35"></div>`).join('')}</div><div class="t"><b>${esc(x.n)}</b><span>${isGold?'Extra über dem Ziel':'Zusätzlich, zählt fürs Ziel'}${x.d?' ·&nbsp;'+fmtD(x.d):''}</span></div><div class="ok">${isGold?I.star:I.check}</div></div>`;}).join('');})()}
    <button class="custbtn" id="custb">${I.plus}<div><b>Eigenes Training</b><span>Muskelgruppen und Dauer selbst wählen</span></div></button>
    ${myPlans().length?`<button class="custbtn sec" id="plansb">${I.note}<div><b>Meine Pläne</b><span>${myPlans().length} gespeichert${myWeekOn()?' · bestimmen deine Woche':''}</span></div></button>`:''}
    ${myWeekOn()?`<div class="blockinfo">Deine Woche besteht aus deinen eigenen Plänen. Ändern unter „Meine Pläne“.</div>`:`<div class="blockinfo">${wib<4?`Neue Übungen in ${5-wib} ${5-wib===1?'Woche':'Wochen'}.`:'Nächste Woche gibt es neue Übungen.'}</div>`}`;
   mountAll($('#v-home'));
   $('#gear').onclick=openSettings;
   const sk=$('#stk');if(sk)sk.onclick=()=>setTab('prog');
+  const xb=$('#xtrab');if(xb)xb.onclick=()=>custSheet(!!(CST&&CST.d===TODAY&&!CST.planId));
   $('#custb').onclick=()=>custSheet(!!(CST&&CST.d===TODAY&&!CST.planId));
   const pb=$('#plansb');if(pb)pb.onclick=()=>plansSheet();
   $$('#v-home [data-loc]').forEach(b=>b.onclick=()=>{setLoc(b.dataset.loc);renderHome();void 0;});
@@ -599,7 +606,7 @@ function renderProg(){
    <div class="stats3"><div><b>${total}</b><span>Trainings</span></div><div><b>${Object.keys(HISTORY).filter(k=>HISTORY[k]>0&&weekMet(k)).length}</b><span>Wochen mit Ziel</span></div><div><b>${streak()}</b><span>Wochen in Folge</span></div></div>
    <h2>Abzeichen</h2>${badgeStrip()}
    <h2>Letzte 12 Wochen</h2>
-   <div class="weekswrap"><div class="weeks">${(()=>{const mx=Math.max(...keys.map(k=>Math.max(wGoal(k),HISTORY[k]||0)));return keys.map(k=>{const v=HISTORY[k]||0,g=wGoal(k),o=v>g;return `<div class="wk" title="KW ${+k.split('-W')[1]}: ${v} von ${g}">${o?`<em>+${v-g}</em>`:''}<div class="col" style="height:${v?Math.max(8,Math.round(v/mx*48)):4}px;background:${o?'#c9962b':v>=g?'var(--good)':v>0?'var(--accent)':'var(--line)'}"></div></div>`;}).join('');})()}</div><div class="wklbl"><span>KW ${+keys[0].split('-W')[1]}</span><span class="wklg"><i class="g"></i>Ziel <i class="o"></i>Extra</span><span>KW ${+keys[keys.length-1].split('-W')[1]}</span></div></div>
+   <div class="weekswrap"><div class="weeks">${(()=>{const mx=Math.max(...keys.map(k=>Math.max(wGoal(k),HISTORY[k]||0)));return keys.map(k=>{const v=HISTORY[k]||0,g=wGoal(k),o=v>g;const hh=v?Math.max(8,Math.round(v/mx*48)):4;const gh=o?Math.max(4,Math.round((v-g)/v*hh)):0;return `<div class="wk" title="KW ${+k.split('-W')[1]}: ${v} von ${g}">${o?`<em>+${v-g}</em>`:''}<div class="col" style="height:${hh}px;background:${v>=g?'var(--good)':v>0?'var(--accent)':'var(--line)'}">${o?`<i class="gold" style="height:${gh}px"></i>`:''}</div></div>`;}).join('');})()}</div><div class="wklbl"><span>KW ${+keys[0].split('-W')[1]}</span><span class="wklg"><i class="g"></i>Ziel <i class="o"></i>Extra</span><span>KW ${+keys[keys.length-1].split('-W')[1]}</span></div></div>
    <h2>Übungen</h2>`;
   if(!ids.length)h+=`<div class="empty">Noch keine Einträge. Alles, was du im Training einträgst, landet hier mit Datum.</div>`;
   for(const id of ids){
@@ -611,7 +618,7 @@ function renderProg(){
     h+=`<div class="prog"><div class="h"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.3"></div><div class="t"><b>${esc(EX[id].n)}</b><span>Zuletzt ${fmtD(last.d)}: ${esc(fv(last))}${best?`<br>Bestwert <span class="nw">${best}</span>`:''}</span></div>${spark(bests.slice(-10))}</div>
       <details><summary><span class="nw">Verlauf (${es.length})</span></summary><table>${[...es].reverse().map(e=>`<tr><td class="d">${fmtD(e.d)}</td><td>${esc(fv(e))}</td></tr>`).join('')}</table></details></div>`;
   }
-  $('#v-prog').innerHTML=h;mountAll($('#v-prog'));$$('#v-prog [data-bdg]').forEach(el=>el.onclick=()=>{const b=BADGES.find(x=>x.id===el.dataset.bdg);const on=el.classList.contains('on');const nb=nextBadge(b.k);toast(on?`${b.t}: ${b.d}.`:`${b.d}. Aktuell: ${badgeVal(b.k)}.`);});
+  $('#v-prog').innerHTML=h;mountAll($('#v-prog'));$$('#v-prog [data-bdg]').forEach(el=>el.onclick=()=>{const b=BADGES.find(x=>x.id===el.dataset.bdg);const on=el.classList.contains('on');const nb=nextBadge(b.k);toast(on?`${b.t}: ${b.d}.${(S.badges||{})[b.id]?' Seit '+fmtD(S.badges[b.id])+'.':''}`:`${b.d}. Aktuell: ${b.k==='streak'?streak():badgeVal(b.k)}.`);});
 }
 
 /* ---------------- Wissen ---------------- */
@@ -658,7 +665,7 @@ function openSettings(){
    <div class="setrow"><div><b>Sicherung</b><span>Als Datei sichern oder laden.</span></div><div style="display:flex;gap:6px"><button class="chip" id="exp">Sichern</button><button class="chip" id="imp">Laden</button></div></div>
    <input type="file" id="impf" accept="application/json,.json" style="display:none">
    ${isStandalone()?'':`<h2 class="setgrp">App</h2><div class="setrow"><div><b>Als App installieren</b><span>Startet wie eine App, ohne Browser.</span></div><button class="chip" id="inst">Anleitung</button></div>`}
-   <div class="small" style="margin-top:10px">Version 5.14</div>`,
+   <div class="small" style="margin-top:10px">Version 5.14.1</div>`,
   sh=>{
     $$('[data-set]',sh).forEach(b=>b.onclick=()=>{let v=b.dataset.val;if(v==='true')v=true;else if(v==='false')v=false;else if(!isNaN(+v))v=+v;S.settings[b.dataset.set]=v;save();openSettings();renderHome();});
     $('#plan',sh).onclick=()=>{closeSheet();showWizard(true);};
@@ -954,9 +961,9 @@ function finish(mins){
     const i=arr.findIndex(e=>e.d===TODAY);if(i>=0)arr[i]=ent;else arr.push(ent);LOG[id]=arr.slice(-60);}
   const enough=enoughNow();const before={cnt:weekCount(),goal:goalOf(),badges:earnedBadges().map(b=>b.id)};
   const exl=P.exIds.filter(id=>P.buf[id]).slice(0,8);
-  if(P.sid==='CUST'){const c=S.custom||{};const info={n:c.name||custLabel(c.groups),g:(c.groups||[]).slice(),own:true,ex:exl};
+  if(P.sid==='CUST'){const c=S.custom||{};const info={n:c.name||custLabel(c.groups),g:(c.groups||[]).slice(),own:true,ex:exl,d:TODAY,named:!!c.name};before.info=info;
     if(enough){if(c.replace&&!doneWk()[c.replace])markDone(c.replace,isMP(c.replace)?null:info);else addExtra(info);}}
-  else if(enough){const so=sessObj(P.sid);if(doneWk()[P.sid])addExtra({n:so?so.name:'Training',ex:exl});else markDone(P.sid);}
+  else if(enough){const so=sessObj(P.sid);if(doneWk()[P.sid]){if(!isRun(P.sid))addExtra({n:so?so.name:'Training',ex:exl,d:TODAY});}else markDone(P.sid);}
   S.sessions.push({d:TODAY,sid:P.sid,min:mins,short:P.short,bonus:P.bonusDone,est:enough?(P.est||null):null,counted:enough,...(P.sid==='CUST'&&S.custom?{groups:S.custom.groups,dur:S.custom.dur,replace:S.custom.replace||null}:{})});
   save();closePlayer();if(enough)reward(before);else toast('Gespeichert. Zählt nicht für die Woche, dafür waren es zu wenige Sätze.');
 }
@@ -982,13 +989,14 @@ const BADGES=[
  {id:'t250',k:'total',n:250,t:'250 Trainings',d:'250 Trainings insgesamt'}];
 function totalTrainings(){return Object.values(HISTORY).reduce((a,b)=>a+b,0);}
 function badgeVal(k){return k==='streak'?bestStreak():k==='extra'?extraTotal():totalTrainings();}
-function earnedBadges(){const v={streak:badgeVal('streak'),extra:badgeVal('extra'),total:badgeVal('total')};return BADGES.filter(b=>v[b.k]>=b.n);}
+function earnedBadges(){const v={streak:badgeVal('streak'),extra:badgeVal('extra'),total:badgeVal('total')};const kept=S.badges||{};return BADGES.filter(b=>v[b.k]>=b.n||kept[b.id]);}
+function keepBadges(){S.badges=S.badges||{};let nw=false;for(const b of earnedBadges())if(!S.badges[b.id]){S.badges[b.id]=TODAY;nw=true;}return nw;}
 function nextBadge(k){const v=badgeVal(k);return BADGES.find(b=>b.k===k&&v<b.n);}
 function badgeSvg(b,on,size){size=size||64;const col={streak:'var(--good)',extra:'#c9962b',total:'var(--accent)'}[b.k];const fill=on?col:'var(--line)';const tx=on?'#fff':'var(--ink3)';
   const lab=b.k==='streak'?(b.n>=52?'1J':b.n):b.k==='extra'?'+'+b.n:b.n;
   return `<svg class="badge ${on?'on':''}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><path d="M32 3l7.5 5.2 9-.4 3.2 8.4 7.4 5.2-2.6 8.6 2.6 8.6-7.4 5.2-3.2 8.4-9-.4L32 61l-7.5-5.2-9 .4-3.2-8.4L4.9 42.6l2.6-8.6-2.6-8.6 7.4-5.2 3.2-8.4 9 .4z" fill="${fill}"/><circle cx="32" cy="32" r="19" fill="none" stroke="${on?'rgba(255,255,255,.45)':'rgba(0,0,0,.06)'}" stroke-width="2"/><text x="32" y="${String(lab).length>2?37:38}" text-anchor="middle" font-size="${String(lab).length>2?15:18}" font-weight="800" fill="${tx}" font-family="inherit">${lab}</text></svg>`;}
 function badgeStrip(){const earned=new Set(earnedBadges().map(b=>b.id));
-  const nx=['streak','extra','total'].map(k=>{const b=nextBadge(k);if(!b)return '';const v=badgeVal(k);const prev=BADGES.filter(x=>x.k===k&&x.n<=v).pop();const from=prev?prev.n:0;const pct=Math.max(4,Math.min(100,Math.round((v-from)/(b.n-from)*100)));
+  const nx=['streak','extra','total'].map(k=>{const v=k==='streak'?streak():badgeVal(k);const b=BADGES.find(x=>x.k===k&&v<x.n&&!(S.badges||{})[x.id]&&!(k!=='streak'&&badgeVal(k)>=x.n))||BADGES.find(x=>x.k===k&&v<x.n);if(!b)return '';const prev=BADGES.filter(x=>x.k===k&&x.n<=v).pop();const from=prev?prev.n:0;const pct=Math.max(4,Math.min(100,Math.round((v-from)/(b.n-from)*100)));
     const left=b.n-v;const unit=k==='streak'?(left===1?'Woche in Folge':'Wochen in Folge'):k==='extra'?(left===1?'Extra-Training':'Extra-Trainings'):(left===1?'Training':'Trainings');
     return `<div class="bnext">${badgeSvg(b,false,40)}<div class="t"><b>${esc(b.t)}</b><span>Noch ${left} ${unit}</span><div class="bar"><i style="width:${pct}%"></i></div></div></div>`;}).join('');
   const ord=BADGES.filter(b=>earned.has(b.id)).reverse().concat(BADGES.filter(b=>!earned.has(b.id)));return `<div class="badges">${ord.map(b=>`<button class="bdg ${earned.has(b.id)?'on':''}" data-bdg="${b.id}" aria-label="${esc(b.t)}: ${esc(b.d)}">${badgeSvg(b,earned.has(b.id),56)}<span>${esc(b.t)}</span></button>`).join('')}</div>${nx?`<div class="bnexts">${nx}</div>`:''}`;}
@@ -999,20 +1007,20 @@ function reward(before){const cnt=weekCount(),g=goalOf();S.badgesSeen=S.badgesSe
   const fresh=earnedBadges().filter(b=>!before.badges.includes(b.id)&&!S.badgesSeen.includes(b.id));S.badgesSeen.push(...fresh.map(b=>b.id));save();
   const over=cnt>g,reached=before.cnt<g&&cnt>=g;const c=S.custom&&S.custom.d===TODAY&&P.sid==='CUST'?S.custom:null;const canName=c&&!c.planId;
   if(!over&&!reached&&!fresh.length&&!canName){celebrate();const left=g-cnt;toast(left>0?`Stark. Noch ${left} bis zum Wochenziel.`:'Stark.');return;}
+  if(over&&before.cnt>g&&!fresh.length&&!canName){confetti(40,true);if(navigator.vibrate)navigator.vibrate([40,40,80]);toast(`Noch ein Extra. +${cnt-g} diese Woche.`);return;}
   const st=streak();
   const head=over?`<div class="rw-k gold">Über dem Ziel</div><h2 class="rw-h">+${cnt-g} diese Woche</h2><p class="rw-p">${cnt} Trainings bei einem Ziel von ${g}. Das zählt extra.</p>`
-    :reached?`<div class="rw-k">Wochenziel geschafft</div><h2 class="rw-h">${cnt} von ${g}</h2><p class="rw-p">${st>1?`Das ist Woche ${st} in Folge.`:'Die erste Woche mit Ziel. Weiter so.'} Jedes weitere Training diese Woche zählt als Extra.</p>`
+    :reached?`<div class="rw-k">Wochenziel geschafft</div><h2 class="rw-h">${cnt} von ${g}</h2><p class="rw-p">${st>1?`Das ist Woche ${st} in Folge.`:bestStreak()>1?'Neue Serie gestartet.':'Die erste Woche mit Ziel.'} Jedes weitere Training diese Woche zählt als Extra.</p>`
     :`<div class="rw-k">Training gespeichert</div><h2 class="rw-h">${cnt} von ${g}</h2><p class="rw-p">Noch ${g-cnt} bis zum Wochenziel.</p>`;
   const bh=fresh.length?`<div class="rw-k small">${fresh.length===1?'Neues Abzeichen':'Neue Abzeichen'}</div><div class="rw-badges">${fresh.map(b=>`<div class="rw-b">${badgeSvg(b,true,84)}<b>${esc(b.t)}</b><span>${esc(b.d)}</span></div>`).join('')}</div>`:'';
-  const nm=canName?`<div class="rw-name"><label for="rwn">Dieses Training als Plan speichern</label><div class="row"><input id="rwn" maxlength="30" placeholder="Name, z. B. ${esc(custLabel(c.groups).split(' · ')[0])}-Tag"><button class="btn sec" id="rws">Speichern</button></div></div>`:'';
+  const nm=canName?`<div class="rw-name"><label for="rwn">Dieses Training als Plan speichern</label><div class="row"><input id="rwn" maxlength="30" placeholder="z. B. Push"><button class="btn sec" id="rws">Speichern</button></div></div>`:'';
   const el=document.createElement('div');el.className='reward'+(over?' gold':'');el.innerHTML=`<div class="rw-card">${head}${bh}${nm}<button class="bigbtn ${over?'gold':'good'}" id="rwok">Weiter</button></div>`;document.body.appendChild(el);
   requestAnimationFrame(()=>el.classList.add('on'));confetti(over?90:reached||fresh.length?60:24,over);if(navigator.vibrate)navigator.vibrate(over?[60,60,120]:[60,40,60]);
   const close=()=>{el.classList.remove('on');setTimeout(()=>el.remove(),250);renderAll();};
   el.querySelector('#rwok').onclick=close;
   const sv=el.querySelector('#rws');if(sv)sv.onclick=()=>{const name=(el.querySelector('#rwn').value||'').trim();if(!name){el.querySelector('#rwn').focus();return;}
     const pl={id:Date.now().toString(36),name:name.slice(0,30),groups:(c.groups||[]).slice(),dur:c.dur,ex:c.ex.slice(),of:(c.of||[]).slice()};myPlans().push(pl);c.planId=pl.id;c.name=pl.name;
-    const dA=(S.doneAs||{})[WK]||{};for(const k in dA)if(dA[k].own&&!dA[k].named&&dA[k].n===custLabel(c.groups)){dA[k].n=pl.name;dA[k].named=true;}
-    const xa=(S.extraAs||{})[WK]||[];for(const x of xa)if(x.own&&!x.named&&x.n===custLabel(c.groups)){x.n=pl.name;x.named=true;}
+    if(before.info){before.info.n=pl.name;before.info.named=true;}
     save();el.querySelector('.rw-name').innerHTML=`<div class="rw-saved">${I.check} Gespeichert als „${esc(pl.name)}“. Zu finden unter Meine Pläne.</div>`;};}
 function custLabel(g){return (g&&g.length)?g.map(grpLabel).join(' · '):'Eigenes Training';}
 function celebrate(){const el=document.createElement('div');el.className='celebrate';el.innerHTML='<div class="c">'+I.check+'</div>';document.body.appendChild(el);setTimeout(()=>el.remove(),1000);if(navigator.vibrate)navigator.vibrate(60);}
@@ -1253,7 +1261,7 @@ function runEnd(){
   $('#plx').onclick=()=>{P.run=false;closePlayer();};
   $('#nos').onclick=()=>{P.run=false;closePlayer();};
   const runOk=P.pi>=Math.ceil(EX[id].phases.length/2);
-  $('#fin').onclick=()=>{if(runOk){if(doneWk()[P.sid])addExtra();else markDone(P.sid);}S.sessions.push({d:TODAY,sid:P.sid,ex:id,min:mins,counted:runOk});const arr=LOG[id]||(LOG[id]=[]);arr.push({d:TODAY,v:mins+' Min'+(P.pi>=EX[id].phases.length?'':' (abgebrochen)')});save();P.run=false;closePlayer();if(runOk)celebrate();else toast('Gespeichert. Zählt ab der Hälfte der Phasen für die Woche.');};
+  $('#fin').onclick=()=>{if(runOk&&!doneWk()[P.sid])markDone(P.sid);S.sessions.push({d:TODAY,sid:P.sid,ex:id,min:mins,counted:runOk});const arr=LOG[id]||(LOG[id]=[]);arr.push({d:TODAY,v:mins+' Min'+(P.pi>=EX[id].phases.length?'':' (abgebrochen)')});save();P.run=false;closePlayer();if(runOk)celebrate();else toast('Gespeichert. Zählt ab der Hälfte der Phasen für die Woche.');};
 }
 
 /* ---------------- Navigation ---------------- */
@@ -1263,7 +1271,7 @@ function migrateRw(){if(S.migRw)return;S.doneAs=S.doneAs||{};S.extraAs=S.extraAs
     if(e.replace&&(S.done[k]||{})[e.replace]===e.d&&!isMP(e.replace)){(S.doneAs[k]=S.doneAs[k]||{})[e.replace]=(S.doneAs[k][e.replace])||info;}
     else if(!e.replace&&((S.extra||{})[k]||0)>((S.extraAs[k]||[]).length))(S.extraAs[k]=S.extraAs[k]||[]).push(info);}
   S.migRw=1;save();}
-function renderAll(){TODAY=ymd(NOW());WK=wkKey(NOW());try{migrateRw();}catch(e){}
+function renderAll(){TODAY=ymd(NOW());WK=wkKey(NOW());try{migrateRw();freezeGoals();if(SESS&&SESS.length)snapGoal();if(keepBadges())save();}catch(e){}
   if(TAB==='home')renderHome();else if(TAB==='lib')renderLib();else if(TAB==='prog')renderProg();else renderKnow();}
 function setTab(t){TAB=t;$$('.view').forEach(v=>{v.classList.toggle('on',v.id==='v-'+t);if(v.id!=='v-'+t){$$('[data-fig]',v).forEach(el=>FIG.unmount(el));v.innerHTML='';}});$$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));$('#scroller').scrollTop=0;renderAll();}
 /* ---------------- Konto ---------------- */
@@ -1412,7 +1420,7 @@ function showWizard(edit){
     $$('[data-k]',el).forEach(b=>b.onclick=()=>{const k=b.dataset.k;let v=b.dataset.v;if(!isNaN(+v))v=+v;if(k==='gdur'){W.gym=W.gym||{eq:JSON.parse(JSON.stringify(GYM_EQ_DEF))};W.gym.dur=v;draw();return;}W[k]=v;if(k==='cardio'&&v==='rope')W.eq.rope=true;draw();});
   };
   const finish=()=>{const first=!S.profile;if((W.where||'home')!=='home'&&!W.gym)W.gym={eq:JSON.parse(JSON.stringify(GYM_EQ_DEF)),dur:60};if(W.where==='gym')S.loc='gym';else if(W.where!=='both')S.loc='home';S.profile=W;if(first){S.epoch=ymd(monday(NOW()));S.plan=null;}
-    SESS=sessList();if(!first){const w=doneWk();let lost=0;for(const k of Object.keys(w))if(!SESS.some(x=>x.id===k)){delete w[k];lost++;}if(lost){S.extra=S.extra||{};S.extra[WK]=extraWk()+lost;HISTORY[WK]=weekCount();}}if(first)newPlan(curBlock());S.week=null;ensurePlan();save();el.classList.remove('on');
+    SESS=sessList();if(!first){const w=doneWk();let lost=0;for(const k of Object.keys(w))if(!SESS.some(x=>x.id===k)){const run=isRun(k);const inf=doneInfo(k);const nm=inf?inf.n:sessName(k);const dd=w[k];delete w[k];if(S.doneAs&&S.doneAs[WK])delete S.doneAs[WK][k];if(run)continue;lost++;S.extraAs=S.extraAs||{};(S.extraAs[WK]=S.extraAs[WK]||[]).push({n:nm,d:dd,ex:inf&&inf.ex,own:!!(inf&&inf.own)});}if(lost){S.extra=S.extra||{};S.extra[WK]=extraWk()+lost;HISTORY[WK]=weekCount();}}if(first)newPlan(curBlock());S.week=null;ensurePlan();save();el.classList.remove('on');
     if(!BOOTED){BOOTED=true;setTab('home');}else renderAll();toast(first?'Dein Plan steht.':'Plan angepasst.');};
   draw();
 }

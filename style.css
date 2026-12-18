@@ -686,3 +686,15 @@ label.crepl{min-height:44px;display:flex;align-items:center;gap:10px;}#ntb{min-h
 .weekbar .wkmeta .streakchip{padding:4px 0 0;min-height:30px;font-size:13px;color:var(--ink2);}
 .donecard.goldcard{background:linear-gradient(135deg,#c9962b,#a8791c);}
 .donecard.goldcard .lbl,.donecard.goldcard .sub{color:#fbf0d4;}
+.weeks .col{position:relative;overflow:hidden;}
+.weeks .col i.gold{position:absolute;left:0;right:0;top:0;background:#c9962b;}
+.srow.plus .ok{opacity:1;}
+.weekbar .wkmeta .streakchip{min-height:44px;padding:0;}
+.reward{align-items:flex-start;overflow-y:auto;}
+.rw-card{margin:auto 0;max-height:none;}
+.donecard .btnrow{margin-top:14px;}
+.donecard .btn.sec{background:rgba(255,255,255,.18);color:#fff;border:0;}
+.donecard .btn.sec svg{width:16px;height:16px;}
+.rw-badges{flex-direction:row;flex-wrap:nowrap;align-items:flex-start;}
+.rw-b{flex:1 1 0;min-width:0;max-width:150px;}
+.rw-card #rwok{position:sticky;bottom:0;box-shadow:0 -8px 16px var(--paper);}
