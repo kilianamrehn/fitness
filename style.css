@@ -613,3 +613,11 @@ label.crepl{min-height:44px;display:flex;align-items:center;gap:10px;}#ntb{min-h
 .th,.thumbs button,.sheet-x{min-width:44px;min-height:44px;}
 .kgch:not(.all) button{min-width:44px;}.kgch .kgmore{min-width:44px;}.x,.sheet .x{min-width:44px;min-height:44px;}.flinks a,.ytlink{padding:14px 0 !important;}
 @media (max-width:360px){.kgrow{flex-wrap:wrap;row-gap:4px;}.kgrow .kgl{flex-basis:100%;}}
+/* 5.13.9 Fortschritt */
+.weekswrap{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 12px 8px;}
+.weekswrap .weeks{background:none;border:0;border-radius:0;padding:0;height:56px;align-items:flex-end;}
+.weekswrap .wk{justify-content:flex-end;height:100%;}
+.wklbl{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;font-weight:600;color:var(--ink3);white-space:nowrap;}
+.prog .h .t{min-width:0;}
+.prog .h svg.spark{flex:0 0 auto;overflow:visible;}
+@media (max-width:400px){.prog svg.spark{width:72px;}}

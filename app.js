@@ -586,7 +586,7 @@ function renderProg(){
   let h=`<div class="top"><div><div class="date">Seit Beginn</div><h1>Fortschritt</h1></div></div>
    <div class="stats3"><div><b>${total}</b><span>Trainings</span></div><div><b>${Object.values(HISTORY).filter(v=>v>=goalOf()).length}</b><span>Wochen mit Ziel</span></div><div><b>${streak()}</b><span>Wochen in Folge</span></div></div>
    <h2>Letzte 12 Wochen</h2>
-   <div class="weeks">${keys.map((k,i)=>{const v=HISTORY[k]||0;return `<div class="wk"><div class="col" style="height:${6+v/4*48}px;background:${v>=goalOf()?'var(--good)':v>0?'var(--accent)':'var(--line)'}"></div><div class="wl">${(i===0||i===keys.length-1)?'KW '+(+k.split('-W')[1]):''}</div></div>`;}).join('')}</div>
+   <div class="weekswrap"><div class="weeks">${(()=>{const g=goalOf();const mx=Math.max(g,...keys.map(k=>HISTORY[k]||0));return keys.map(k=>{const v=HISTORY[k]||0;return `<div class="wk" title="KW ${+k.split('-W')[1]}: ${v}"><div class="col" style="height:${v?Math.max(8,Math.round(v/mx*52)):4}px;background:${v>=g?'var(--good)':v>0?'var(--accent)':'var(--line)'}"></div></div>`;}).join('');})()}</div><div class="wklbl"><span>KW ${+keys[0].split('-W')[1]}</span><span>KW ${+keys[keys.length-1].split('-W')[1]}</span></div></div>
    <h2>Übungen</h2>`;
   if(!ids.length)h+=`<div class="empty">Noch keine Einträge. Alles, was du im Training einträgst, landet hier mit Datum.</div>`;
   for(const id of ids){
@@ -595,7 +595,7 @@ function renderProg(){
     const sc=e=>{const t=top(e);if(t.r==null)return null;return t.k?t.k*(1+t.r/30):t.r;};const bests=es.map(sc);
     let bi=-1,bv=-1;es.forEach((e,i)=>{const v=sc(e);if(v!=null&&v>bv){bv=v;bi=i;}});
     const be=bi>=0?es[bi]:null;const bt=be?top(be):null;const best=bt?(bt.k?`${bt.r}${unit} mit ${fmtKg(bt.k)} kg`:bt.r+unit):0;
-    h+=`<div class="prog"><div class="h"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.3"></div><div class="t"><b>${esc(EX[id].n)}</b><span>Zuletzt ${fmtD(last.d)}: <span class="nw">${esc(fv(last))}</span>${best?`<br>Bestwert <span class="nw">${best}</span>`:''}</span></div>${spark(bests.slice(-10))}</div>
+    h+=`<div class="prog"><div class="h"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.3"></div><div class="t"><b>${esc(EX[id].n)}</b><span>Zuletzt ${fmtD(last.d)}: ${esc(fv(last))}${best?`<br>Bestwert <span class="nw">${best}</span>`:''}</span></div>${spark(bests.slice(-10))}</div>
       <details><summary><span class="nw">Verlauf (${es.length})</span></summary><table>${[...es].reverse().map(e=>`<tr><td class="d">${fmtD(e.d)}</td><td>${esc(fv(e))}</td></tr>`).join('')}</table></details></div>`;
   }
   $('#v-prog').innerHTML=h;mountAll($('#v-prog'));
@@ -645,7 +645,7 @@ function openSettings(){
    <div class="setrow"><div><b>Sicherung</b><span>Als Datei sichern oder laden.</span></div><div style="display:flex;gap:6px"><button class="chip" id="exp">Sichern</button><button class="chip" id="imp">Laden</button></div></div>
    <input type="file" id="impf" accept="application/json,.json" style="display:none">
    ${isStandalone()?'':`<h2 class="setgrp">App</h2><div class="setrow"><div><b>Als App installieren</b><span>Startet wie eine App, ohne Browser.</span></div><button class="chip" id="inst">Anleitung</button></div>`}
-   <div class="small" style="margin-top:10px">Version 5.13.8</div>`,
+   <div class="small" style="margin-top:10px">Version 5.13.9</div>`,
   sh=>{
     $$('[data-set]',sh).forEach(b=>b.onclick=()=>{let v=b.dataset.val;if(v==='true')v=true;else if(v==='false')v=false;else if(!isNaN(+v))v=+v;S.settings[b.dataset.set]=v;save();openSettings();renderHome();});
     $('#plan',sh).onclick=()=>{closeSheet();showWizard(true);};
