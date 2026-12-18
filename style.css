@@ -591,3 +591,17 @@ h2{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
 .flinks a{display:inline-block;padding:12px 0;}
 .chk,label.chk,.crow-chk{min-height:44px;display:flex;align-items:center;}
 label.crepl{min-height:44px;display:flex;align-items:center;gap:10px;}#ntb{min-height:44px;}
+/* 5.13.6 Kacheln: keine Einzelkachel allein in einer Reihe */
+@media (max-width:399px){.stgrid .stc:last-child:nth-child(3n+1){grid-column:1/-1;display:flex;align-items:center;gap:10px;text-align:left;}
+ .stgrid .stc:last-child:nth-child(3n+1) .fig{flex:0 0 33%;}
+ .stgrid .stc:last-child:nth-child(3n+1) .nm{font-size:13px;}}
+@media (min-width:400px){.stgrid .stc:last-child:nth-child(4n+1){grid-column:1/-1;display:flex;align-items:center;gap:10px;text-align:left;}
+ .stgrid .stc:last-child:nth-child(4n+1) .fig{flex:0 0 24%;}
+ .stgrid .stc:last-child:nth-child(4n+1) .nm{font-size:13px;}}
+.srow .minis{flex-wrap:nowrap;overflow:hidden;}
+.srow .mini{flex:0 1 34px;min-width:24px;height:auto;aspect-ratio:1;}
+.cdctl{flex-direction:row;justify-content:center;margin:6px 0 10px;}.cdctl button{height:44px;}
+.kgch:not(.all){flex-wrap:nowrap;}.kgch:not(.all) button{flex:1 1 auto;min-width:0;padding:0 4px;height:44px;}.kgl{width:auto;min-width:22px;}
+.cptabs button,.cmv button,.eqch button,#vt,.pl-vbtn{min-height:44px;}
+.flinks a,.fact .flinks a{display:inline-block;padding:13px 0;line-height:1.2;}
+.yt a,.ytlink{display:inline-block;padding:12px 0;}

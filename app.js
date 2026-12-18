@@ -56,8 +56,8 @@ function allowed(id){if(!EX[id])return false;const r=(window.REQ||{})[id];if(r&&
   return true;}
 function loadSrc(id){const r=(window.REQ||{})[id];if(!r||!r.load)return null;return r.load.find(has)||null;}
 function cfgOf(p){if(p.isGym){const g={30:{stations:4,rounds:3},45:{stations:6,rounds:3},60:{stations:6,rounds:3},75:{stations:7,rounds:3},90:{stations:8,rounds:3}}[p.dur]||{stations:6,rounds:3};
-  const c={...g,warm:true,rest:90,rrest:90};if(p.dur>=60)c.rounds=4;if(p.dur>=90)c.rest=c.rrest=120;if(p.level==='ein'&&p.dur>=60&&p.dur<90){c.rounds=3;c.stations=Math.min(8,c.stations+2);if(p.dur>=75)c.rest=c.rrest=105;}if(p.level==='ein'&&p.dur>=90)c.stations=8;c.auto=c.rounds;const o=S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
-  const m={10:{stations:4,rounds:2,warm:false},15:{stations:5,rounds:2,warm:true},20:{stations:5,rounds:3,warm:true},30:{stations:7,rounds:3,warm:true},45:{stations:7,rounds:4,warm:true,rest:30,rrest:90},60:{stations:9,rounds:4,warm:true,rest:30,rrest:90}}[p.dur]||{stations:4,rounds:3,warm:true};
+  const c={...g,warm:true,rest:90,rrest:90};if(p.dur>=60)c.rounds=4;if(p.dur>=90)c.rest=c.rrest=120;if(p.level==='ein'&&p.dur>=60&&p.dur<90){c.rounds=3;c.stations=Math.min(8,c.stations+2);if(p.dur>=75)c.rest=c.rrest=120;}if(p.level==='ein'&&p.dur>=90)c.stations=8;c.auto=c.rounds;const o=S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
+  const m={10:{stations:4,rounds:2,warm:false,rest:10,rrest:30},15:{stations:5,rounds:2,warm:true},20:{stations:5,rounds:3,warm:true},30:{stations:7,rounds:3,warm:true},45:{stations:7,rounds:4,warm:true,rest:30,rrest:90},60:{stations:9,rounds:4,warm:true,rest:30,rrest:90}}[p.dur]||{stations:4,rounds:3,warm:true};
   const c={...m};if(p.level==='ein'&&p.dur<=15)c.rounds=Math.max(2,c.rounds-1);if(p.level==='ein'&&p.dur===20)c.stations=4;
   c.auto=c.rounds;const o=typeof S!=='undefined'&&S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
 /* geschätzte Dauer, wenn die Satzzahl von der Automatik abweicht */
@@ -379,7 +379,7 @@ function noteSheet(id,after){
 function doseChips(id){
   const x=EX[id];const ch=[];
   ch.push(x.tgt+(x.type==='time'?'':' Wdh')+(x.side?' pro Seite':''));
-  const src=loadSrc(id);if(x.kg&&src){const k=fitKg(x.kg,id);if(k)ch.push((x.n2&&src!=='bb'&&src!=='lm'?'2 × ':'')+k+' kg'+(src==='lm'?' Scheiben':''));}
+  const src=loadSrc(id);if(x.kg&&src){const k=fitKg(x.kg,id);if(k)ch.push((x.n2&&src!=='bb'&&src!=='lm'?'2 Hanteln à ':'')+k+' kg'+(src==='lm'?' Scheiben':''));}
   if(x.type==='time'&&['beine','zug','druck','core'].includes(x.cat))ch.push('Aufhören, kurz bevor die Form nachlässt');else if(x.type!=='run'&&['beine','zug','druck'].includes(x.cat))ch.push('Aufhören, wenn noch 1–2 gehen');
   return ch;
 }
@@ -413,7 +413,7 @@ function exDetail(id){
       ${!allowed(id)?`<div class="small" style="margin-top:6px">${esc(needTxt(id))}. Unter Einstellungen bei der Ausrüstung nachtragen.</div>`:slot?`<div class="small" style="margin-top:6px">Im Plan: ${esc(slotLabel(slot).split(' · ')[0])}</div>`:''}
       ${slot&&!freeList(slot)?`<button class="chip" id="dswap" style="margin-top:10px">${I.swap.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} Im Plan tauschen</button>`:''}
       ${x.type!=='run'?rateBar(id):''}
-      ${v?`<div class="small" style="margin-top:12px">Video: ${esc(v.c)} · <a href="https://www.youtube.com/watch?v=${v.v}" target="_blank" rel="noopener" style="color:var(--ink3)">auf YouTube öffnen</a></div>`:''}
+      ${v?`<div class="small" style="margin-top:12px">Video: ${esc(v.c)} · <a href="https://www.youtube.com/watch?v=${v.v}" target="_blank" rel="noopener" class="ytlink" style="color:var(--ink3)">auf YouTube öffnen</a></div>`:''}
       ${x.src&&x.src.length?`<div class="flinks" style="margin-top:10px"><div class="small" style="margin-bottom:2px">Quellen zur Technik</div>${x.src.map(u=>{let h='';try{h=new URL(u).hostname.replace(/^www\./,'');}catch(e){}return `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(h)}</a>`;}).join('')}</div>`:''}`,
     sh=>{
       bindRate(sh,render);bindNote(sh);const ds=$('#dswap',sh);if(ds)ds.onclick=()=>{swapSheet(slot,()=>renderAll());};
@@ -446,7 +446,7 @@ function sessCard(sid,sug){
   return `<div class="next"><div class="lbl">${sug&&sug.note?'Vorschlag':'Als Nächstes'}</div><div class="ttl">${esc(s.name)}</div><div class="sub">${esc(s.sub)}</div>
     ${sug&&sug.note?`<div class="note">${esc(sug.note)}</div>`:''}
     <button class="durchip" data-dur="${sid}">⏱ ≈${estMin(null,sid)} Min${S.dayDur&&S.dayDur.d===TODAY&&S.dayDur.sid===sid?' · heute angepasst':''} <span>ändern</span></button>
-    <div class="stgrid">${ex.map(e=>`<button class="stc" data-ex="${e.id}"><div class="fig" data-fig="${e.id}" data-aspect="1"></div><div class="nm">${esc(EX[e.id].n)}</div></button>`).join('')}</div>
+    <div class="stgrid">${ex.map(e=>`<button class="stc" data-ex="${e.id}"><div class="fig" data-fig="${e.id}" data-aspect="1"></div><div class="nm">${esc(shortN(e.id))}</div></button>`).join('')}</div>
     <div class="btnrow"><button class="btn pri" data-start="${sid}">${I.play} Start</button><button class="btn sec" data-short="${sid}">Kurz · ${shortMin(sid)} Min</button></div></div>`;
 }
 function renderHome(){
@@ -471,7 +471,7 @@ function renderHome(){
    <h2>Diese Woche${curLoc()==='gym'&&S.profile.where==='both'?' · Studio':''}</h2>
    <div class="slist">${SESS.map(s=>{const done=dn[s.id];
      if(s.run){const x=EX[runIdOf(s.id)];const cd=CARDIO[s.ctype]||CARDIO.run;return `<button class="srow ${done?'done':''}" data-sess="${s.id}"><div class="minis"><div class="mini" data-fig="${cd.fig}" ${cd.nodb?'data-nodb="1"':''} data-aspect="1" data-still="0.3"></div></div><div class="t"><b>${esc(s.name)}</b><span>${esc(x.n)} · ${esc(x.tgt)}</span></div><div class="ok">${I.check}</div></button>`;}
-     const ex=sessEx(s.id);return `<button class="srow ${done?'done':''}" data-sess="${s.id}"><div class="minis">${ex.map(e=>`<div class="mini" data-fig="${e.id}" data-aspect="1" data-still="0.35"></div>`).join('')}</div><div class="t"><b>${esc(s.name)}</b><span>${done?'Erledigt '+fmtD(done):(s.sub?esc(s.sub)+'&nbsp;· ':'')+ex.length+'&nbsp;Übungen'}</span></div><div class="ok">${I.check}</div></button>`;}).join('')}</div>
+     const ex=sessEx(s.id);return `<button class="srow ${done?'done':''}" data-sess="${s.id}"><div class="minis">${ex.map(e=>`<div class="mini" data-fig="${e.id}" data-aspect="1" data-still="0.35"></div>`).join('')}</div><div class="t"><b>${esc(s.name)}</b><span>${done?'Erledigt '+fmtD(done):(s.sub?esc(s.sub).replace(/ · /g,' ·&nbsp;')+' ·&nbsp;':'')+'<span class="nw">'+ex.length+'&nbsp;Übungen</span>'}</span></div><div class="ok">${I.check}</div></button>`;}).join('')}</div>
    <button class="custbtn" id="custb">${I.plus}<div><b>Eigenes Training</b><span>Muskelgruppen und Dauer selbst wählen</span></div></button>
    ${myPlans().length?`<button class="custbtn sec" id="plansb">${I.note}<div><b>Meine Pläne</b><span>${myPlans().length} gespeichert${myWeekOn()?' · bestimmen deine Woche':''}</span></div></button>`:''}
    ${myWeekOn()?`<div class="blockinfo">Deine Woche besteht aus deinen eigenen Plänen. Ändern unter „Meine Pläne“.</div>`:`<div class="blockinfo">${wib<4?`Neue Übungen in ${5-wib} ${5-wib===1?'Woche':'Wochen'}.`:'Nächste Woche gibt es neue Übungen.'}</div>`}`;
@@ -503,7 +503,7 @@ function sessSheet(sid){
   const ex=sessEx(sid);const bonus=S.week.bonus[sid]||{id:null,theme:''};
   openSheet(`<div class="pat">${esc(s.sub)}</div><h3>${esc(s.name)}</h3>${done?`<div class="small" style="margin-top:4px">Erledigt am ${fmtD(done)}</div>`:''}
    <div class="exhead"><h2>Übungen</h2><button class="linkbtn sm" id="reord">${REORD?'Fertig':'Reihenfolge ändern'}</button></div>
-   ${ex.map((e,i)=>`<div class="excard" data-exd="${e.id}"><div class="fig" data-fig="${e.id}" data-aspect="1"></div><div class="t"><b><span class="nw">${i+1}.&nbsp;</span>${esc(EX[e.id].n)}</b><span>${esc(grpTxt(e.id))}&nbsp;· <span class="nw">${esc(doseChips(e.id)[0])}</span></span>
+   ${ex.map((e,i)=>`<div class="excard" data-exd="${e.id}"><div class="fig" data-fig="${e.id}" data-aspect="1"></div><div class="t"><b><span class="nw">${i+1}.&nbsp;</span>${esc(EX[e.id].n)}</b><span>${esc((EX[e.id].m||grpTxt(e.id)).split(", ").slice(0,2).join(", "))} <span class="nw">·&nbsp;${esc(doseChips(e.id)[0])}</span></span>
      ${noteOf(e.id)?`<div class="exnote">${I.note}${esc(noteOf(e.id))}</div>`:''}</div>
      ${REORD?`<div class="cmv"><button data-mv="${e.slot}" data-dir="-1" ${i===0?'disabled':''} aria-label="Nach oben">${I.arrup}</button><button data-mv="${e.slot}" data-dir="1" ${i===ex.length-1?'disabled':''} aria-label="Nach unten">${I.arrdn}</button></div>`:`<button class="cbtn swb" data-swap="${e.slot}" aria-label="Tauschen">${I.swap}<span>Tauschen</span></button>`}</div>`).join('')}
    ${bonus.id&&!ex.some(e=>e.id===bonus.id)?`<h2>Bonus · optional · ${esc(bonus.theme)}</h2>
@@ -549,6 +549,7 @@ let LIBF='alle';
 /* Lesbare Zusatzinfos: fehlende Ausrüstung, Muskelgruppe statt Bewegungsmuster */
 function eqLabel(k){for(const L of [window.EQUIP||[],window.GYM_EQUIP||[]])for(const [,items] of L)for(const it of items)if(it[0]===k)return it[1];return k;}
 function needTxt(id){const r=(window.REQ||{})[id];if(!r||!r.rq)return 'Fehlt: Ausrüstung';const g=r.rq.slice().sort((a,b)=>a.filter(k=>!has(k)).length-b.filter(k=>!has(k)).length)[0];const m=g.filter(k=>!has(k)).map(eqLabel);return 'Fehlt: '+m[0].replace(/ (mit|oder) .*$/,'')+(m.length>1?' und mehr':'');}
+const KS={"rdl": "Kreuzheben rumänisch", "nordic": "Nordic Curl", "revnordic": "Knie-Rücklage", "calf": "Wadenheben langsam", "schraegls": "Schräg-Liegestütz", "pushplus": "Liegestütz Plus", "deadbug": "Arm-Bein-Strecken", "pallof": "Rumpf gegen Drehung", "rackcarry": "Kettlebell tragen vorn", "pullthrough": "Kettlebell durchziehen", "cfacepull": "Face Pull am Kabel", "serratus": "Arme an der Wand", "kindhaltung": "Kindhaltung", "passthrough": "Schulter-Passthrough", "stuhlext": "Brust-Streckung am Stuhl", "mckenzie": "Rücken-Strecken passiv", "lhbank": "Bankdrücken Langhantel", "lmclean": "Landmine Umsetzen", "lmrow": "Landmine-Rudern", "lmslrdl": "Landmine einbeinig", "lhrdl": "Kreuzheben Langhantel", "lhpress": "Schulterdrücken Langhantel", "hipthrust": "Hüftheben Langhantel", "schraegbank": "Schrägbankdrücken"};const shortN=id=>KS[id]||EX[id].n;
 function grpTxt(id){const m=window.MG&&MG[id];if(!m||!m.p.length){const r=m&&m.r;return r==='mobility'?'Beweglichkeit':r==='cardio'?'Ausdauer':'';}const t=m.p.map(grpLabel);if(m.a==='trizeps'&&!t.includes('Brust'))t.push('Trizeps');if(m.a==='bizeps'&&!t.includes('Rücken'))t.push('Bizeps');return t.join(', ')+(m.r==='mobility'?' · Beweglichkeit':'');}
 function renderLib(){
   ensurePlan();
@@ -589,27 +590,27 @@ function renderProg(){
    <h2>Übungen</h2>`;
   if(!ids.length)h+=`<div class="empty">Noch keine Einträge. Alles, was du im Training einträgst, landet hier mit Datum.</div>`;
   for(const id of ids){
-    const es=LOG[id];const last=es[es.length-1];const unit=EX[id].type==='time'?' s':'';
+    const es=LOG[id];const last=es[es.length-1];const fv=e=>e.sets&&e.sets.length?fmtSets(id,{sets:e.sets,kg:e.kg,kgs:e.kgs}):e.v;const unit=EX[id].type==='time'?' s':'';
     const sc=e=>{const r=entryBest(e);if(r==null)return null;const k=e.kg||0;return k?k*(1+r/30):r;};const bests=es.map(sc);
     let bi=-1,bv=-1;es.forEach((e,i)=>{const v=sc(e);if(v!=null&&v>bv){bv=v;bi=i;}});
     const be=bi>=0?es[bi]:null;const best=be?(be.kg?`${entryBest(be)}${unit} mit ${fmtKg(be.kg)} kg`:entryBest(be)+unit):0;
-    h+=`<div class="prog"><div class="h"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.3"></div><div class="t"><b>${esc(EX[id].n)}</b><span>Zuletzt ${fmtD(last.d)}: <span class="nw">${esc(last.v)}</span>${best?`<br>Bestwert <span class="nw">${best}</span>`:''}</span></div>${spark(bests.slice(-10))}</div>
-      <details><summary><span class="nw">Verlauf (${es.length})</span></summary><table>${[...es].reverse().map(e=>`<tr><td class="d">${fmtD(e.d)}</td><td>${esc(e.v)}</td></tr>`).join('')}</table></details></div>`;
+    h+=`<div class="prog"><div class="h"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.3"></div><div class="t"><b>${esc(EX[id].n)}</b><span>Zuletzt ${fmtD(last.d)}: <span class="nw">${esc(fv(last))}</span>${best?`<br>Bestwert <span class="nw">${best}</span>`:''}</span></div>${spark(bests.slice(-10))}</div>
+      <details><summary><span class="nw">Verlauf (${es.length})</span></summary><table>${[...es].reverse().map(e=>`<tr><td class="d">${fmtD(e.d)}</td><td>${esc(fv(e))}</td></tr>`).join('')}</table></details></div>`;
   }
   $('#v-prog').innerHTML=h;mountAll($('#v-prog'));
 }
 
 /* ---------------- Wissen ---------------- */
 const FACTS=[
- ["Wochenvolumen zählt, nicht der Plan-Typ", "B", "Bei gleicher Satzzahl pro Woche ist es fast egal, ob du sie auf zwei oder sechs Tage verteilst. Für Kraft bringt pro Einheit schon ab etwa zwei harten Sätzen pro Muskel kaum noch mehr, für Muskelaufbau flacht der Ertrag später ab. Verteilen lohnt sich also. Bis 3× pro Woche ist Ganzkörper am effizientesten. Ab 4× wechseln Ober- und Unterkörper, damit jede Region 48 Stunden Pause hat.", [["Schoenfeld 2019, J Sports Sci (Frequenz-MA)", "https://doi.org/10.1080/02640414.2018.1555906"], ["Remmert, Pelland 2025, SportRxiv (Volumen pro Einheit)", "https://sportrxiv.org/index.php/server/preprint/view/537"]]],
+ ["Wochenvolumen zählt, nicht der Plan-Typ", "B", "Bei gleicher Satzzahl pro Woche ist es fast egal, ob du sie auf zwei oder sechs Tage verteilst. Für Kraft bringt pro Einheit schon ab etwa zwei harten Sätzen pro Muskel kaum noch mehr, für Muskelaufbau flacht der Ertrag später ab. Verteilen lohnt sich also. Bis 3× pro Woche ist Ganzkörper am effizientesten. Ab 4× wechseln Ober- und Unterkörper, damit jede Region 48 Stunden Pause hat.", [["Schoenfeld 2019, J Sports Sci, Metaanalyse Häufigkeit", "https://doi.org/10.1080/02640414.2018.1555906"], ["Remmert, Pelland 2025, SportRxiv (Volumen pro Einheit)", "https://sportrxiv.org/index.php/server/preprint/view/537"]]],
  ["Was dir Spaß macht, darf bleiben", "B", "Selbst gewählte oder abwechselnde Übungen bringen in kleinen Studien gleiche Kraft- und Muskelzuwächse, Abwechslung steigerte dort die Motivation. Wie sich Training währenddessen anfühlt, sagt vorher, ob du dabeibleibst. Daumen runter ist deshalb kein Luxus, sondern Teil der Methode. Das Bewegungsmuster bleibt immer besetzt, damit nichts Wichtiges rausfällt.", [["Rauch 2020, J Strength Cond Res", "https://pubmed.ncbi.nlm.nih.gov/29016481/"], ["Baz-Valle 2019, PLoS One", "https://doi.org/10.1371/journal.pone.0226989"], ["Rhodes & Kates 2015, Ann Behav Med", "https://doi.org/10.1007/s12160-015-9704-5"]]],
  ["Vier Wochen pro Auswahl", "C", "Jede Übung kommt ein- bis zweimal pro Woche. Erst nach drei, vier Einheiten ist Fortschritt sichtbar, die erste geht fürs Einpendeln drauf. Deshalb wechselt die Auswahl alle vier Wochen. Tauschen geht jederzeit.", [["Kassiano 2022, J Strength Cond Res (Review Variation)", "https://doi.org/10.1519/JSC.0000000000004258"], ["Kassiano 2024, Res Q Exerc Sport", "https://doi.org/10.1080/02701367.2024.2409961"], ["Baz-Valle 2019, PLoS One", "https://doi.org/10.1371/journal.pone.0226989"]]],
  ["Morgens keine Rumpfbeugung unter Last", "B", "Die Bandscheiben sind nach dem Aufstehen prall gefüllt, die Biegebelastung ist frühmorgens deutlich höher als später am Tag. In einer randomisierten Studie hatten Menschen, die morgens Beugung vermieden, weniger Rückenschmerz. Darum: keine Sit-ups, kein Jefferson Curl morgens, Hüftbeuge nie als erste Station, erste Runde mit etwa 70 %.", [["Adams, Dolan, Hutton 1987, Spine", "https://pubmed.ncbi.nlm.nih.gov/3589804/"], ["Snook 1998, Spine (RCT)", "https://pubmed.ncbi.nlm.nih.gov/9854759/"], ["Snook 2002, J Occup Rehabil (3-J-Follow-up)", "https://search.pedro.org.au/search-results/record-detail/3390"]]],
- ["Zirkel kostet nichts", "B", "Gepaarte Sätze sparen gut ein Drittel Zeit ohne Verlust an Kraft oder Muskel. Zwischen zwei Sätzen derselben Übung liegen sowieso drei andere Stationen. Es fühlt sich nur anstrengender an.", [["Zhang, Weakley 2025, Sports Med (Supersatz-MA)", "https://doi.org/10.1007/s40279-025-02176-8"]]],
- ["Leichte Gewichte reichen länger als gedacht", "A", "Leichte Last baut Muskel, solange du nah an die Grenze gehst. Wird ein Gewicht zu leicht, helfen erst einbeinige Varianten, langsames Tempo und kurze Pausen. Danach ist das nächstschwerere Gewicht der größte einzelne Hebel.", [["Schoenfeld 2017, J Strength Cond Res (Last-MA)", "https://doi.org/10.1519/JSC.0000000000002200"], ["Lopez 2021, Med Sci Sports Exerc (Netzwerk-MA)", "https://doi.org/10.1249/MSS.0000000000002585"]]],
- ["Das Hohlkreuz ist nicht die Ursache", "B", "Menschen mit Rückenschmerz haben altersbereinigt eher weniger Lordose, nicht mehr. Ziel ist Belastbarkeit, nicht Haltungskorrektur. Kein Übungstyp ist dabei klar überlegen, die Unterschiede zwischen den Formen sind klein und unsicher.", [["Chun 2017, Spine J (Lordose-MA)", "https://pubmed.ncbi.nlm.nih.gov/28476690/"], ["Hayden 2021, Cochrane Review", "https://doi.org/10.1002/14651858.CD009790.pub2"], ["Owen 2020, Br J Sports Med (Netzwerk-MA)", "https://bjsm.bmj.com/content/54/21/1279"]]],
+ ["Zirkel kostet nichts", "B", "Gepaarte Sätze sparen gut ein Drittel Zeit ohne Verlust an Kraft oder Muskel. Zwischen zwei Sätzen derselben Übung liegen sowieso drei andere Stationen. Es fühlt sich nur anstrengender an.", [["Zhang, Weakley 2025, Sports Med, Metaanalyse Supersätze", "https://doi.org/10.1007/s40279-025-02176-8"]]],
+ ["Leichte Gewichte reichen länger als gedacht", "A", "Leichte Last baut Muskel, solange du nah an die Grenze gehst. Wird ein Gewicht zu leicht, helfen erst einbeinige Varianten, langsames Tempo und kurze Pausen. Danach ist das nächstschwerere Gewicht der größte einzelne Hebel.", [["Schoenfeld 2017, J Strength Cond Res, Metaanalyse Gewicht", "https://doi.org/10.1519/JSC.0000000000002200"], ["Lopez 2021, Med Sci Sports Exerc, Netzwerk-Metaanalyse", "https://doi.org/10.1249/MSS.0000000000002585"]]],
+ ["Das Hohlkreuz ist nicht die Ursache", "B", "Menschen mit Rückenschmerz haben altersbereinigt eher weniger Lordose, nicht mehr. Ziel ist Belastbarkeit, nicht Haltungskorrektur. Kein Übungstyp ist dabei klar überlegen, die Unterschiede zwischen den Formen sind klein und unsicher.", [["Chun 2017, Spine J, Metaanalyse Lordose", "https://pubmed.ncbi.nlm.nih.gov/28476690/"], ["Hayden 2021, Cochrane Review", "https://doi.org/10.1002/14651858.CD009790.pub2"], ["Owen 2020, Br J Sports Med, Netzwerk-Metaanalyse", "https://bjsm.bmj.com/content/54/21/1279"]]],
  ["Laufen hilft dem Rücken doppelt", "B", "Ein einfaches Gehprogramm senkte Rückfälle um 28 % und verdoppelte fast die schmerzfreie Zeit. Zum Erhalt der Ausdauer reichen etwa zwei Einheiten pro Woche, wenn die Intensität bleibt. Eine Laufeinheit pro Woche bremst den Abbau, wer VO2max wirklich heben will, braucht mehr.", [["Pocovi 2024, Lancet (WalkBack-RCT)", "https://doi.org/10.1016/S0140-6736(24)00755-4"], ["Spiering 2021, J Strength Cond Res (Erhaltungsdosis)", "https://doi.org/10.1519/JSC.0000000000003964"]]],
- ["Nah an die Grenze, nicht drüber", "B", "Training bis 1 bis 2 Wiederholungen vor dem Versagen bringt praktisch dasselbe wie echtes Versagen. Kein Pressen, keine Quälerei.", [["Refalo 2024, J Sports Sci (0 vs. 1-2 RIR)", "https://doi.org/10.1080/02640414.2024.2321021"], ["Grgic 2022, J Sport Health Sci (Versagen-MA)", "https://doi.org/10.1016/j.jshs.2021.01.007"], ["Robinson 2024, Sports Med (RIR-Dosis-Wirkung)", "https://doi.org/10.1007/s40279-024-02069-2"]]],
+ ["Nah an die Grenze, nicht drüber", "B", "Training bis 1 bis 2 Wiederholungen vor dem Versagen bringt praktisch dasselbe wie echtes Versagen. Kein Pressen, keine Quälerei.", [["Refalo 2024, J Sports Sci (0 vs. 1-2 RIR)", "https://doi.org/10.1080/02640414.2024.2321021"], ["Grgic 2022, J Sport Health Sci, Metaanalyse Muskelversagen", "https://doi.org/10.1016/j.jshs.2021.01.007"], ["Robinson 2024, Sports Med, Abstand zum Muskelversagen", "https://doi.org/10.1007/s40279-024-02069-2"]]],
  ["Marker sind keine Hebel", "B", "Griffkraft und Co. sagen Lebenserwartung vorher, aber dass gezieltes Training dieser Zahl das Leben verlängert, ist nicht belegt. Für Krafttraining insgesamt zeigen Kohortenstudien das geringste Sterberisiko bei etwa 30 bis 60 Minuten pro Woche.", [["Leong 2015, Lancet (PURE, Griffkraft)", "https://doi.org/10.1016/S0140-6736(14)62000-6"], ["Momma 2022, Br J Sports Med (Kraft und Mortalität)", "https://bjsm.bmj.com/content/56/13/755"]]],
  ["Wann Training pausiert", "!", "Taubheit im Reithosenbereich, Blasen- oder Darmprobleme, zunehmende Lähmung, Fieber mit Rückenschmerz, ungewollter Gewichtsverlust, starker Nachtschmerz. Dann ärztlich abklären statt trainieren.", [["Finucane 2020, JOSPT (Red-Flag-Framework)", "https://doi.org/10.2519/jospt.2020.9971"], ["IFOMPT 2020, Red-Flag-Framework (Volltext)", "https://www.ifompt.org/site/ifompt/International%20Framework%20for%20Red%20Flags%20for%20Potential%20Serious%20Spinal%20Pathologies%20master%20copy%20.pdf"], ["NICE NG59, Kreuzschmerz und Ischias", "https://www.nice.org.uk/guidance/ng59"]]],
 ];
@@ -643,7 +644,7 @@ function openSettings(){
    <div class="setrow"><div><b>Sicherung</b><span>Als Datei sichern oder laden.</span></div><div style="display:flex;gap:6px"><button class="chip" id="exp">Sichern</button><button class="chip" id="imp">Laden</button></div></div>
    <input type="file" id="impf" accept="application/json,.json" style="display:none">
    ${isStandalone()?'':`<h2 class="setgrp">App</h2><div class="setrow"><div><b>Als App installieren</b><span>Startet wie eine App, ohne Browser.</span></div><button class="chip" id="inst">Anleitung</button></div>`}
-   <div class="small" style="margin-top:10px">Version 5.13.5</div>`,
+   <div class="small" style="margin-top:10px">Version 5.13.6</div>`,
   sh=>{
     $$('[data-set]',sh).forEach(b=>b.onclick=()=>{let v=b.dataset.val;if(v==='true')v=true;else if(v==='false')v=false;else if(!isNaN(+v))v=+v;S.settings[b.dataset.set]=v;save();openSettings();renderHome();});
     $('#plan',sh).onclick=()=>{closeSheet();showWizard(true);};
@@ -756,7 +757,7 @@ function runCd(sec){
   P.timer=setInterval(()=>{const l=Math.max(0,Math.ceil((end-Date.now())/1000));if(l!==left){left=l;c.left=l;if(l<=3&&l>0)tick();c.onTick(l);}if(l<=0){stopTimer();P.cd=null;ding();c.onEnd();}},200);
 }
 function cdCtl(){
-  const a=$('#tr')||$('#rv');if(!a||!P.cd)return;let el=$('#cdctl');
+  const tr=$('#tr');const a=tr?(tr.closest('.timer')||tr):$('#rv');if(!a||!P.cd)return;let el=$('#cdctl');
   if(!el){el=document.createElement('div');el.id='cdctl';el.className='cdctl';a.insertAdjacentElement('afterend',el);}
   const c=P.cd;el.innerHTML=`<button id="cdp" aria-label="${c.paused?'Fortsetzen':'Anhalten'}">${c.paused?IC_PLAY:IC_PAUSE}<span>${c.paused?'Fortsetzen':'Anhalten'}</span></button><button id="cdr" aria-label="Neu starten">${IC_RESTART}<span>Neu</span></button>`;
   el.classList.toggle('paused',c.paused);
@@ -836,7 +837,7 @@ function stepEx(st){
     <button class="pl-note ${noteOf(id)?'':'empty'}" id="ntb">${I.note}<span>${noteOf(id)?esc(noteOf(id)):'Notiz hinzufügen'}</span></button>
     <div class="pl-cues">${x.c.map(c=>`<div>· ${esc(c)}</div>`).join('')}${x.e?`<div class="pl-warn">Häufiger Fehler: ${esc(x.e)}</div>`:''}</div>`,
    (time?`<div class="timer"><button class="iconbtn" id="tm">−</button><div class="tring" id="tr">${ringT(1)}<b id="tv">${mmss(P.val)}</b></div><button class="iconbtn" id="tp">+</button>${x.side?'<div class="tside" id="tsd">Seite 1</div>':''}</div>`
-         :`${loadSrc(id)?`<div class="kgrow" id="kgrow"><span class="kgl">${loadSrc(id)==='bb'?'kg gesamt':loadSrc(id)==='smith'?'kg Scheiben':loadSrc(id)==='machine'?'kg am Gerät':loadSrc(id)==='lm'?'kg':x.n2?'kg je Hantel':'kg'}</span><div class="kgch">${kgChips(weights(id),P.kg)}</div></div>`:''}
+         :`${loadSrc(id)?`<div class="kgrow" id="kgrow"><span class="kgl">${loadSrc(id)==='bb'?'kg gesamt':loadSrc(id)==='smith'?'kg Scheiben':loadSrc(id)==='machine'?'kg':loadSrc(id)==='lm'?'kg':x.n2?'kg je Hantel':'kg'}</span><div class="kgch">${kgChips(weights(id),P.kg)}</div></div>`:''}
            <div class="logger"><div class="step"><button id="vm">−</button><div class="val"><b id="vv">${P.val}</b><span>Wdh${x.side?' / Seite':''}</span></div><button id="vp">+</button></div></div>`)+
     `${setGrid(id,st)}
      <button class="bigbtn" id="done">${time?I.play+' Start':I.check+' Satz fertig'}</button>`);
@@ -935,7 +936,7 @@ function stepEnd(){
   $('#fin').onclick=()=>{if(!sets){closePlayer();renderAll();return;}finish(mins);};
 }
 function finish(mins){
-  for(const id in P.buf){const b=P.buf[id];const arr=LOG[id]||(LOG[id]=[]);const ent={d:TODAY,v:fmtSets(id,b),sets:b.sets,kg:b.kg||null};if(b.kgs&&b.kgs.some(k=>k!=null))ent.kgs=b.kgs;
+  for(const id in P.buf){const b=P.buf[id];const arr=LOG[id]||(LOG[id]=[]);const ent={d:TODAY,v:fmtSets(id,b),sets:b.sets,kg:b.kg||null,kgs:(b.kgs&&new Set(b.kgs.filter(v=>v!=null)).size>1)?b.kgs.slice():undefined};if(b.kgs&&b.kgs.some(k=>k!=null))ent.kgs=b.kgs;
     const i=arr.findIndex(e=>e.d===TODAY);if(i>=0)arr[i]=ent;else arr.push(ent);LOG[id]=arr.slice(-60);}
   const enough=enoughNow();
   if(P.sid==='CUST'){if(enough){if(S.custom&&S.custom.replace&&!doneWk()[S.custom.replace])markDone(S.custom.replace);else addExtra();}}
@@ -1044,7 +1045,7 @@ function custSheet(resume,opt){
       :`<h3>Was willst du heute trainieren?</h3><div class="small" style="margin:4px 0 12px">Muskelgruppen und Zeit selbst wählen.</div>`}
       <div class="gchips">${GROUPS.map(([k,l,sub])=>`<button class="gchip ${st.groups.includes(k)?'on':''}" data-g="${k}"><b>${l}</b><span>${sub||'&nbsp;'}</span><small>${dot(k)}</small></button>`).join('')}</div>
       <h2 style="margin-top:16px">Zeit in Minuten</h2><div class="segs">${durList().map(d=>`<button class="${d===st.dur?'on':''}" data-d="${d}">${d}</button>`).join('')}</div>
-      ${b.ex.length?`<div class="csum">${b.ex.length} Übungen · ${b.ex.length*b.R}&nbsp;Sätze · <span class="nw">ca. ${est}&nbsp;Min${est<st.dur*0.8?` (statt ${st.dur})`:""}</span></div>${nt}
+      ${b.ex.length?`<div class="csum">${b.ex.length} Übungen <span class="nw">·&nbsp;${b.ex.length*b.R}&nbsp;Sätze</span> <span class="nw">·&nbsp;ca. ${est}&nbsp;Min${est<st.dur*0.8?` (statt ${st.dur})`:""}</span></div>${nt}
         <div class="exhead" style="margin-top:6px"><span class="small">Tipp auf eine Übung zeigt Video und Technik.</span><button class="linkbtn sm" id="creord">${st.reord?'Fertig':'Reihenfolge ändern'}</button></div>
         <div class="clist">${b.ex.map(row).join('')}</div>
         ${st.pick&&st.pick.i==='add'?picker():''}
@@ -1094,7 +1095,7 @@ function custSheet(resume,opt){
 function gymSheet(){const g=S.profile.gym||(S.profile.gym={eq:JSON.parse(JSON.stringify(GYM_EQ_DEF)),dur:60});
   const on=k=>{const v=g.eq[k];return Array.isArray(v)?v.length>0:k==='bb'?(v||0)>0:!!v;};
   openSheet(`<h3>Dein Studio</h3><div class="small" style="margin:4px 0 12px">Was es in fast jedem Studio gibt, ist vorausgewählt. Fehlt ein Gerät, nimmt die App automatisch eine Ersatzübung.</div>
-    <h2>Zeit pro Training</h2><div class="segs">${[45,60,75,90].map(d=>`<button class="${d===(g.dur||60)?'on':''}" data-gd="${d}">${d}</button>`).join('')}</div>
+    <h2>Zeit pro Training</h2><div class="segs">${[30,45,60,75,90].map(d=>`<button class="${d===(g.dur||60)?'on':''}" data-gd="${d}">${d}</button>`).join('')}</div>
     ${GYM_EQUIP.map(([t,items])=>`<h2>${esc(t)}</h2><div class="gymeq">${items.map(([k,l,sub])=>`<button class="geq ${on(k)?'on':''}" data-ge="${k}"><i>${I.check}</i><b>${esc(l)}</b>${sub?`<span>${esc(sub)}</span>`:''}</button>`).join('')}</div>`).join('')}`,
   sh=>{$$('[data-gd]',sh).forEach(b=>b.onclick=()=>{g.dur=+b.dataset.gd;upd();});
     $$('[data-ge]',sh).forEach(b=>b.onclick=()=>{const k=b.dataset.ge,d=GYM_EQ_DEF[k];if(Array.isArray(d))g.eq[k]=on(k)?[]:d.slice();else if(k==='bb')g.eq.bb=on(k)?0:120;else g.eq[k]=!on(k);upd();});});
@@ -1111,7 +1112,7 @@ function plansSheet(){
     const ws=weekSets(w.ids);
     const cov=GROUPS.map(([g,l])=>{const n=Math.round(ws[g]);return `<span class="cov ${n<5?'lo':n>=10?'ok':''}"><b>${n}</b>${esc(l)}</span>`;}).join('');
     openSheet(`<h3>Meine Pläne</h3><div class="small" style="margin:4px 0 12px">Gespeicherte Trainings. Tipp öffnet den Plan zum Starten oder Ändern.</div>
-      ${pls.length?`<div class="clist">${pls.map(pl=>`<div class="crow"><div class="cmain" data-po="${pl.id}"><div class="fig" data-fig="${pl.ex[0]}" data-aspect="1" data-still="0.4"></div><div class="t"><b>${esc(pl.name)}</b><span>${esc(pl.groups.map(grpLabel).join(' · '))}&nbsp;· ${pl.ex.length}&nbsp;Übungen&nbsp;· ${pl.dur}&nbsp;Min</span></div></div><button class="cbtn" data-pdel="${pl.id}" aria-label="Löschen">${I.x}</button></div>`).join('')}</div>`
+      ${pls.length?`<div class="clist">${pls.map(pl=>`<div class="crow"><div class="cmain" data-po="${pl.id}"><div class="fig" data-fig="${pl.ex[0]}" data-aspect="1" data-still="0.4"></div><div class="t"><b>${esc(pl.name)}</b><span>${esc(pl.groups.map(grpLabel).join(' ·\u00a0'))} <span class="nw">·&nbsp;${pl.ex.length}&nbsp;Übungen</span> <span class="nw">·&nbsp;${pl.dur}&nbsp;Min</span></span></div></div><button class="cbtn" data-pdel="${pl.id}" aria-label="Löschen">${I.x}</button></div>`).join('')}</div>`
         :`<div class="cnote">Noch kein Plan. Stell unter „Eigenes Training“ etwas zusammen und tipp auf „Als Plan speichern“.</div>`}
       <div class="ctools"><button class="chip" id="pnew">${I.plus.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} Neuer Plan</button></div>
       ${pls.length?`<h2 style="margin-top:18px">Woche</h2>
@@ -1308,9 +1309,10 @@ function showWizard(edit){
         ${ch&&on?`<div class="eqch">${k==='bb'?ch.map(w=>`<button class="${W.eq.bb===w?'on':''}" data-bb="${w}">${w} kg</button>`).join(''):ch.map(w=>`<button class="${(W.eq[k]||[]).includes(w)?'on':''}" data-w="${k}:${w}">${fmtKg(w)}</button>`).join('')}</div>${k!=='bb'?'<div class="eqhint">kg pro Stück. Verstellbare Hanteln: alle einstellbaren Gewichte antippen.</div>':''}`:''}</div>`;}).join('')}</div>`).join('')}
       <button class="lglink" id="wmore">${more?'Weniger anzeigen':'Mehr Ausrüstung'}</button>
       <button class="bigbtn" id="wn">Weiter</button><button class="lglink" id="wb">Zurück</button>${cx}`;}
-    else if(cur==='train'){const gymOnly=(W.where||'home')==='gym';if(gymOnly&&!W.gym)W.gym={eq:JSON.parse(JSON.stringify(GYM_EQ_DEF)),dur:60};h=`<div class="date">${stepLbl}</div><h1>Wie willst du trainieren?</h1>
+    else if(cur==='train'){const gymOnly=(W.where||'home')==='gym';if((W.where||'home')!=='home'&&!W.gym)W.gym={eq:JSON.parse(JSON.stringify(GYM_EQ_DEF)),dur:60};h=`<div class="date">${stepLbl}</div><h1>Wie willst du trainieren?</h1>
       <h2>Krafttrainings pro Woche</h2><div class="opts g4">${[1,2,3,4,5,6,7].map(v=>opt('freq',v,v+'×',W.freq)).join('')}</div>
-      <h2>Zeit pro Training${W.where==='both'?' zu Hause':''}</h2><div class="opts g3">${gymOnly?[45,60,75,90].map(v=>opt('gdur',v,v+' Min',W.gym.dur||60)).join(''):[10,15,20,30,45,60].map(v=>opt('dur',v,v+' Min',W.dur)).join('')}</div>
+      <h2>Zeit pro Training${W.where==='both'?' zu Hause':''}</h2><div class="opts g3">${gymOnly?[30,45,60,75,90].map(v=>opt('gdur',v,v+' Min',W.gym.dur||60)).join(''):[10,15,20,30,45,60].map(v=>opt('dur',v,v+' Min',W.dur)).join('')}</div>
+      ${W.where==='both'?`<h2>Zeit pro Training im Studio</h2><div class="opts g3">${[30,45,60,75,90].map(v=>opt('gdur',v,v+' Min',W.gym.dur||60)).join('')}</div>`:''}
       <p class="small" style="margin-top:10px">${W.freq<=3?'Bis 3× pro Woche trainierst du jedes Mal den ganzen Körper.':'Ab 4× pro Woche wechseln sich Ober- und Unterkörper ab, so hat jede Muskelgruppe mindestens einen Tag Pause.'+(W.freq===5||W.freq===7?' Einer der Tage ist ein leichter Rumpf- und Mobilitätstag.':'')}</p>
       <h2>Ausdauer</h2><div class="opts g2">${[['run','Laufen'],['rope','Seilspringen'],['walk','Zügig gehen'],['none','Keine']].map(([v,l])=>opt('cardio',v,l,W.cardio)).join('')}</div>
       ${W.cardio!=='none'?`<h2>Ausdauer pro Woche</h2><div class="opts">${[1,2].map(v=>opt('cardioN',v,v+'×',W.cardioN)).join('')}</div>`:''}
