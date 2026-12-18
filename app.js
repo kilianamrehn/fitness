@@ -99,7 +99,10 @@ function wGoal(k){if(!k||k===WK)return goalOf();const g=(S.wgoal||{})[k];return 
 function snapGoal(k){S.wgoal=S.wgoal||{};k=k||WK;if(k===WK||!S.wgoal[k])S.wgoal[k]=goalOf();}
 /* Einmalig: alte Wochen ohne gespeichertes Ziel festschreiben. Woche mit mindestens aktuellem Ziel: aktuelles Ziel.
    Sonst höchstens 2 (die meisten hatten vorher 2 oder weniger eingestellt). Danach ändert sich nichts mehr rückwirkend. */
-function freezeGoals(){if(S.migGoal)return;S.wgoal=S.wgoal||{};const g=goalOf();for(const k of Object.keys(HISTORY)){if(k>=WK||S.wgoal[k])continue;const v=HISTORY[k]||0;S.wgoal[k]=v>=g?g:Math.min(g,2);}S.migGoal=1;}
+function freezeGoals(){if(S.migGoal)return;S.wgoal=S.wgoal||{};const g=goalOf();const old=Object.keys(HISTORY).filter(k=>k<WK&&!S.wgoal[k]&&HISTORY[k]>0);
+  /* Früheres Ziel schätzen: häufigste Trainingszahl pro Woche (bei Gleichstand die kleinere), höchstens das heutige Ziel. */
+  const cnt={};for(const k of old){const v=HISTORY[k];cnt[v]=(cnt[v]||0)+1;}let mode=0,best=0;for(const v of Object.keys(cnt).map(Number).sort((a,b)=>a-b))if(cnt[v]>best){best=cnt[v];mode=v;}
+  const lg=Math.max(1,Math.min(g,mode||g));for(const k of Object.keys(HISTORY))if(k<WK&&!S.wgoal[k])S.wgoal[k]=lg;S.migGoal=1;}
 function weekMet(k){return (HISTORY[k]||0)>=wGoal(k);}
 function weekOver(k){return Math.max(0,(HISTORY[k]||0)-wGoal(k));}
 
@@ -665,7 +668,7 @@ function openSettings(){
    <div class="setrow"><div><b>Sicherung</b><span>Als Datei sichern oder laden.</span></div><div style="display:flex;gap:6px"><button class="chip" id="exp">Sichern</button><button class="chip" id="imp">Laden</button></div></div>
    <input type="file" id="impf" accept="application/json,.json" style="display:none">
    ${isStandalone()?'':`<h2 class="setgrp">App</h2><div class="setrow"><div><b>Als App installieren</b><span>Startet wie eine App, ohne Browser.</span></div><button class="chip" id="inst">Anleitung</button></div>`}
-   <div class="small" style="margin-top:10px">Version 5.14.1</div>`,
+   <div class="small" style="margin-top:10px">Version 5.14.2</div>`,
   sh=>{
     $$('[data-set]',sh).forEach(b=>b.onclick=()=>{let v=b.dataset.val;if(v==='true')v=true;else if(v==='false')v=false;else if(!isNaN(+v))v=+v;S.settings[b.dataset.set]=v;save();openSettings();renderHome();});
     $('#plan',sh).onclick=()=>{closeSheet();showWizard(true);};
