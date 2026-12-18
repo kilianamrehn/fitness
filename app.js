@@ -590,7 +590,7 @@ function renderProg(){
    <h2>Übungen</h2>`;
   if(!ids.length)h+=`<div class="empty">Noch keine Einträge. Alles, was du im Training einträgst, landet hier mit Datum.</div>`;
   for(const id of ids){
-    const es=LOG[id];const last=es[es.length-1];const fv=e=>e.sets&&e.sets.length?fmtSets(id,{sets:e.sets,kg:e.kg,kgs:e.kgs}):e.v;const unit=EX[id].type==='time'?' s':'';
+    const es=LOG[id];const last=es[es.length-1];const fv=e=>{if(e.sets&&e.sets.length)return fmtSets(id,{sets:e.sets,kg:e.kg,kgs:e.kgs});const m=/^([\d ·]+?)( s)? · ([\d.,]+) kg$/.exec(e.v||'');if(m){const r=m[1].split(' · ').map(Number);return fmtSets(id,{sets:r,kg:+m[3].replace(',','.')});}return e.v;};const unit=EX[id].type==='time'?' s':'';
     const top=e=>{if(e.kgs&&e.sets&&e.sets.length){let bi=0,bv=-1;e.sets.forEach((r,i)=>{const v=(e.kgs[i]||0)*(1+r/30);if(v>bv){bv=v;bi=i;}});return {r:e.sets[bi],k:e.kgs[bi]||0};}return {r:entryBest(e),k:e.kg||0};};
     const sc=e=>{const t=top(e);if(t.r==null)return null;return t.k?t.k*(1+t.r/30):t.r;};const bests=es.map(sc);
     let bi=-1,bv=-1;es.forEach((e,i)=>{const v=sc(e);if(v!=null&&v>bv){bv=v;bi=i;}});
@@ -645,7 +645,7 @@ function openSettings(){
    <div class="setrow"><div><b>Sicherung</b><span>Als Datei sichern oder laden.</span></div><div style="display:flex;gap:6px"><button class="chip" id="exp">Sichern</button><button class="chip" id="imp">Laden</button></div></div>
    <input type="file" id="impf" accept="application/json,.json" style="display:none">
    ${isStandalone()?'':`<h2 class="setgrp">App</h2><div class="setrow"><div><b>Als App installieren</b><span>Startet wie eine App, ohne Browser.</span></div><button class="chip" id="inst">Anleitung</button></div>`}
-   <div class="small" style="margin-top:10px">Version 5.13.7</div>`,
+   <div class="small" style="margin-top:10px">Version 5.13.8</div>`,
   sh=>{
     $$('[data-set]',sh).forEach(b=>b.onclick=()=>{let v=b.dataset.val;if(v==='true')v=true;else if(v==='false')v=false;else if(!isNaN(+v))v=+v;S.settings[b.dataset.set]=v;save();openSettings();renderHome();});
     $('#plan',sh).onclick=()=>{closeSheet();showWizard(true);};
