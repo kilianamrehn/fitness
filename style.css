@@ -578,3 +578,11 @@ h2{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
 .chip,.durchip{min-height:40px;display:inline-flex;align-items:center;}
 #plx,.pl-x,#cdp,#cdr{min-width:44px;min-height:44px;}
 .eqhint a,.src a,.refs a{display:inline-block;padding:10px 0;}
+/* 5.13.4 Lesbarkeit */
+.step .val span,.kgbtn span,.kgl,.sgrid th,.stats3 span,.sumstats span,.weeks .wl,.fact h4 i,.tag,.plansum span,.next .lbl{font-size:12px;}
+#v-lib .chips{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:24px;}
+.rrow .thumbs[hidden]{display:none;}
+.linkbtn,.chip.mini,.cbtn{min-height:44px;}
+.segs button,.seg button,.wfreq button{min-width:44px;}
+@media(max-width:400px){.opts.g4{grid-template-columns:repeat(4,1fr);}.opts.g4 .opt{min-height:48px;}}
+.mtoggle button{white-space:nowrap;}

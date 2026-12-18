@@ -55,10 +55,10 @@ function has(k){if(k==='machine')return true;const e=prof().eq;if(k==='db'||k===
 function allowed(id){if(!EX[id])return false;const r=(window.REQ||{})[id];if(r&&r.rq&&!r.rq.some(g=>g.every(has)))return false;
   return true;}
 function loadSrc(id){const r=(window.REQ||{})[id];if(!r||!r.load)return null;return r.load.find(has)||null;}
-function cfgOf(p){if(p.isGym){const g={30:{stations:4,rounds:3},45:{stations:5,rounds:3},60:{stations:6,rounds:3},75:{stations:7,rounds:3},90:{stations:8,rounds:3}}[p.dur]||{stations:6,rounds:3};
-  const c={...g,warm:true,rest:90,rrest:90};if(p.dur>=60)c.rounds=4;if(p.level==='ein')c.rounds=p.dur>=60?3:2;c.auto=c.rounds;const o=S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
-  const m={10:{stations:4,rounds:2,warm:false},15:{stations:4,rounds:3,warm:true},20:{stations:5,rounds:3,warm:true},30:{stations:6,rounds:3,warm:true},45:{stations:7,rounds:4,warm:true,rest:30,rrest:90},60:{stations:9,rounds:4,warm:true,rest:30,rrest:90}}[p.dur]||{stations:4,rounds:3,warm:true};
-  const c={...m};if(p.level==='ein'&&p.dur<=20)c.rounds=Math.max(2,c.rounds-1);
+function cfgOf(p){if(p.isGym){const g={30:{stations:4,rounds:3},45:{stations:6,rounds:3},60:{stations:6,rounds:3},75:{stations:7,rounds:3},90:{stations:9,rounds:3}}[p.dur]||{stations:6,rounds:3};
+  const c={...g,warm:true,rest:90,rrest:90};if(p.dur>=60)c.rounds=4;if(p.dur>=90)c.rest=c.rrest=110;if(p.level==='ein'&&p.dur>=60&&p.dur<90){c.rounds=3;c.stations=Math.min(8,c.stations+2);if(p.dur>=75)c.rest=c.rrest=105;}if(p.level==='ein'&&p.dur>=90)c.stations=8;c.auto=c.rounds;const o=S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
+  const m={10:{stations:4,rounds:2,warm:false},15:{stations:5,rounds:2,warm:true},20:{stations:5,rounds:3,warm:true},30:{stations:7,rounds:3,warm:true},45:{stations:7,rounds:4,warm:true,rest:30,rrest:90},60:{stations:9,rounds:4,warm:true,rest:30,rrest:90}}[p.dur]||{stations:4,rounds:3,warm:true};
+  const c={...m};if(p.level==='ein'&&p.dur<=15)c.rounds=Math.max(2,c.rounds-1);if(p.level==='ein'&&p.dur===20)c.stations=4;
   c.auto=c.rounds;const o=typeof S!=='undefined'&&S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
 /* geschätzte Dauer, wenn die Satzzahl von der Automatik abweicht */
 /* Dauer: aus den geplanten Übungen geschätzt (ca. 3 s pro Wiederholung, 10 s Einrichten pro Satz, Pausen, Aufwärmen),
@@ -401,7 +401,7 @@ function exDetail(id){
   const render=()=>{
     openSheet(`<div class="pat">${esc(grpTxt(id)||x.pat)}</div><h3>${esc(x.n)}</h3>
       <div class="media" id="dmedia"><div class="fig" data-fig="${id}" data-aspect="1.25"></div></div>
-      ${v?`<div class="mtoggle"><button class="on" data-m="fig">${I.fig} Animation</button><button data-m="v">${I.video} Video</button>${v.alt?'<button data-m="alt">Video 2</button>':''}</div>`:''}
+      ${v?`<div class="mtoggle"><button class="on" data-m="fig">${I.fig} Animation</button><button data-m="v">${I.video} Video</button>${v.alt?'<button data-m="alt" aria-label="Zweites Video">2. Video</button>':''}</div>`:''}
       <div class="dose">${doseChips(id).map(c=>`<span>${esc(c)}</span>`).join('')}</div>
       <ul class="cues">${x.c.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
       ${x.type!=='run'?noteBox(id):''}
@@ -471,7 +471,7 @@ function renderHome(){
    <h2>Diese Woche${curLoc()==='gym'&&S.profile.where==='both'?' · Studio':''}</h2>
    <div class="slist">${SESS.map(s=>{const done=dn[s.id];
      if(s.run){const x=EX[runIdOf(s.id)];const cd=CARDIO[s.ctype]||CARDIO.run;return `<button class="srow ${done?'done':''}" data-sess="${s.id}"><div class="minis"><div class="mini" data-fig="${cd.fig}" ${cd.nodb?'data-nodb="1"':''} data-aspect="1" data-still="0.3"></div></div><div class="t"><b>${esc(s.name)}</b><span>${esc(x.n)} · ${esc(x.tgt)}</span></div><div class="ok">${I.check}</div></button>`;}
-     const ex=sessEx(s.id);return `<button class="srow ${done?'done':''}" data-sess="${s.id}"><div class="minis">${ex.map(e=>`<div class="mini" data-fig="${e.id}" data-aspect="1" data-still="0.35"></div>`).join('')}</div><div class="t"><b>${esc(s.name)}</b><span>${done?'Erledigt '+fmtD(done):esc(ex.map(e=>EX[e.id].n).join(', '))}</span></div><div class="ok">${I.check}</div></button>`;}).join('')}</div>
+     const ex=sessEx(s.id);return `<button class="srow ${done?'done':''}" data-sess="${s.id}"><div class="minis">${ex.map(e=>`<div class="mini" data-fig="${e.id}" data-aspect="1" data-still="0.35"></div>`).join('')}</div><div class="t"><b>${esc(s.name)}</b><span>${done?'Erledigt '+fmtD(done):(s.sub?esc(s.sub)+'&nbsp;· ':'')+ex.length+'&nbsp;Übungen'}</span></div><div class="ok">${I.check}</div></button>`;}).join('')}</div>
    <button class="custbtn" id="custb">${I.plus}<div><b>Eigenes Training</b><span>Muskelgruppen und Dauer selbst wählen</span></div></button>
    ${myPlans().length?`<button class="custbtn sec" id="plansb">${I.note}<div><b>Meine Pläne</b><span>${myPlans().length} gespeichert${myWeekOn()?' · bestimmen deine Woche':''}</span></div></button>`:''}
    ${myWeekOn()?`<div class="blockinfo">Deine Woche besteht aus deinen eigenen Plänen. Ändern unter „Meine Pläne“.</div>`:`<div class="blockinfo">${wib<4?`Neue Übungen in ${5-wib} ${5-wib===1?'Woche':'Wochen'}.`:'Nächste Woche gibt es neue Übungen.'}</div>`}`;
@@ -479,7 +479,7 @@ function renderHome(){
   $('#gear').onclick=openSettings;
   $('#custb').onclick=()=>custSheet(!!(CST&&CST.d===TODAY&&!CST.planId));
   const pb=$('#plansb');if(pb)pb.onclick=()=>plansSheet();
-  $$('#v-home [data-loc]').forEach(b=>b.onclick=()=>{setLoc(b.dataset.loc);renderHome();toast(b.dataset.loc==='gym'?'Studio: Übungen für die Geräte dort.':'Zuhause: deine Ausrüstung.');});
+  $$('#v-home [data-loc]').forEach(b=>b.onclick=()=>{setLoc(b.dataset.loc);renderHome();void 0;});
   $$('#v-home [data-dur]').forEach(b=>b.onclick=()=>durSheet(b.dataset.dur));
   $$('#v-home [data-start]').forEach(b=>b.onclick=()=>{audio();isRun(b.dataset.start)?startRun(b.dataset.start):startSession(b.dataset.start,false);});
   $$('#v-home [data-short]').forEach(b=>b.onclick=()=>{audio();startSession(b.dataset.short,true);});
@@ -503,7 +503,7 @@ function sessSheet(sid){
   const ex=sessEx(sid);const bonus=S.week.bonus[sid]||{id:null,theme:''};
   openSheet(`<div class="pat">${esc(s.sub)}</div><h3>${esc(s.name)}</h3>${done?`<div class="small" style="margin-top:4px">Erledigt am ${fmtD(done)}</div>`:''}
    <div class="exhead"><h2>Übungen</h2><button class="linkbtn sm" id="reord">${REORD?'Fertig':'Reihenfolge ändern'}</button></div>
-   ${ex.map((e,i)=>`<div class="excard" data-exd="${e.id}"><div class="fig" data-fig="${e.id}" data-aspect="1"></div><div class="t"><b><span class="nw">${i+1}.&nbsp;</span>${esc(EX[e.id].n)}</b><span>${esc(grpTxt(e.id))} · ${esc(doseChips(e.id)[0]).replace(/ /g,'&nbsp;')}</span>
+   ${ex.map((e,i)=>`<div class="excard" data-exd="${e.id}"><div class="fig" data-fig="${e.id}" data-aspect="1"></div><div class="t"><b><span class="nw">${i+1}.&nbsp;</span>${esc(EX[e.id].n)}</b><span>${esc(grpTxt(e.id))}&nbsp;· <span class="nw">${esc(doseChips(e.id)[0])}</span></span>
      ${noteOf(e.id)?`<div class="exnote">${I.note}${esc(noteOf(e.id))}</div>`:''}</div>
      ${REORD?`<div class="cmv"><button data-mv="${e.slot}" data-dir="-1" ${i===0?'disabled':''} aria-label="Nach oben">${I.arrup}</button><button data-mv="${e.slot}" data-dir="1" ${i===ex.length-1?'disabled':''} aria-label="Nach unten">${I.arrdn}</button></div>`:`<button class="cbtn swb" data-swap="${e.slot}" aria-label="Tauschen">${I.swap}<span>Tauschen</span></button>`}</div>`).join('')}
    ${bonus.id&&!ex.some(e=>e.id===bonus.id)?`<h2>Bonus · optional · ${esc(bonus.theme)}</h2>
@@ -593,8 +593,8 @@ function renderProg(){
     const sc=e=>{const r=entryBest(e);if(r==null)return null;const k=e.kg||0;return k?k*(1+r/30):r;};const bests=es.map(sc);
     let bi=-1,bv=-1;es.forEach((e,i)=>{const v=sc(e);if(v!=null&&v>bv){bv=v;bi=i;}});
     const be=bi>=0?es[bi]:null;const best=be?(be.kg?`${fmtKg(be.kg)} kg × ${entryBest(be)}`:entryBest(be)+unit):0;
-    h+=`<div class="prog"><div class="h"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.3"></div><div class="t"><b>${esc(EX[id].n)}</b><span>Zuletzt ${fmtD(last.d)}: ${esc(last.v)}${best?` · Bestwert ${best}`:''}</span></div>${spark(bests.slice(-10))}</div>
-      <details><summary>Verlauf (${es.length})</summary><table>${[...es].reverse().map(e=>`<tr><td class="d">${fmtD(e.d)}</td><td>${esc(e.v)}</td></tr>`).join('')}</table></details></div>`;
+    h+=`<div class="prog"><div class="h"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.3"></div><div class="t"><b>${esc(EX[id].n)}</b><span>Zuletzt ${fmtD(last.d)}: <span class="nw">${esc(last.v)}</span>${best?`<br>Bestwert <span class="nw">${best}</span>`:''}</span></div>${spark(bests.slice(-10))}</div>
+      <details><summary><span class="nw">Verlauf (${es.length})</span></summary><table>${[...es].reverse().map(e=>`<tr><td class="d">${fmtD(e.d)}</td><td>${esc(e.v)}</td></tr>`).join('')}</table></details></div>`;
   }
   $('#v-prog').innerHTML=h;mountAll($('#v-prog'));
 }
@@ -643,7 +643,7 @@ function openSettings(){
    <div class="setrow"><div><b>Sicherung</b><span>Als Datei sichern oder laden.</span></div><div style="display:flex;gap:6px"><button class="chip" id="exp">Sichern</button><button class="chip" id="imp">Laden</button></div></div>
    <input type="file" id="impf" accept="application/json,.json" style="display:none">
    ${isStandalone()?'':`<h2 class="setgrp">App</h2><div class="setrow"><div><b>Als App installieren</b><span>Startet wie eine App, ohne Browser.</span></div><button class="chip" id="inst">Anleitung</button></div>`}
-   <div class="small" style="margin-top:10px">Version 5.13.3</div>`,
+   <div class="small" style="margin-top:10px">Version 5.13.4</div>`,
   sh=>{
     $$('[data-set]',sh).forEach(b=>b.onclick=()=>{let v=b.dataset.val;if(v==='true')v=true;else if(v==='false')v=false;else if(!isNaN(+v))v=+v;S.settings[b.dataset.set]=v;save();openSettings();renderHome();});
     $('#plan',sh).onclick=()=>{closeSheet();showWizard(true);};
@@ -908,7 +908,7 @@ function stepBonus(st){
 }
 function fmtSets(id,b){const x=EX[id];const u=x.type==='time'?' s':'';const k=(b.kgs||[]).filter(v=>v!=null);
   if(k.length&&new Set(k).size>1)return b.sets.map((r,i)=>`${b.kgs[i]||0}×${r}`).join(' · ')+' (kg×Wdh)';
-  return b.sets.join(' · ')+u+(b.kg?` · ${b.kg} kg`:'');}
+  const same=b.sets.length>1&&new Set(b.sets).size===1;const r=same?`${b.sets.length} × ${b.sets[0]}${u}`:b.sets.join(' · ')+u;return r+(b.kg?` mit ${String(b.kg).replace('.',',')} kg`:'');}
 function stepEnd(){
   stopTimer();
   const mins=Math.max(1,Math.round((Date.now()-P.t0)/60000));
@@ -923,10 +923,10 @@ function stepEnd(){
   shell(`<div class="summary"><div class="pl-meta" style="margin-top:10px"><span class="st">${ok?'Geschafft':'Beendet'}</span><span>${P.short?'Kurzversion':''}</span></div>
      <h3>${esc(sessObj(P.sid).name)}${ok?' ✓':''}</h3>
      <div class="sumstats"><div><b>${mins}</b><span>${mins===1?'Minute':'Minuten'}</span></div><div><b>${sets}</b><span>Sätze</span></div><div><b>${weekCount()+(ok?1:0)}/${goalOf()}</b><span>Diese Woche</span></div></div>
-     ${ok?'':`<div class="small" style="margin:10px 0 0">Zählt noch nicht für die Woche. Dafür fehlen noch ${needSets()-doneSetsNow()} ${needSets()-doneSetsNow()===1?'Satz':'Sätze'}. Gespeichert wird es trotzdem.</div>`}
+     ${ok?'':`<div class="small" style="margin:10px 0 0">Zählt noch nicht für die Woche. Dafür fehlen noch ${needSets()-doneSetsNow()} ${needSets()-doneSetsNow()===1?'Satz':'Sätze'}. ${sets?'Deine Sätze werden trotzdem gespeichert.':''}</div>`}
      ${prs.map(p=>`<div class="pr">${I.star} Neuer Bestwert · ${esc(p)}</div>`).join('')}
      <h2>Wie war's?</h2><div class="small" style="margin:-6px 0 6px">Daumen hoch: kommt öfter. Daumen runter: kommt ab nächster Woche nicht mehr.</div>
-     ${P.exIds.map(id=>`<div class="rrow" data-rr="${id}"><div class="h"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.4"></div><div class="nm">${esc(EX[id].n)}<span>${P.buf[id]?esc(fmtSets(id,P.buf[id])):'nicht gemacht'}</span></div><div class="thumbs"><button class="th up ${rateOf(id)===1?'on':''}" data-rate="1" data-id="${id}">${I.up}</button><button class="th down ${rateOf(id)===-1?'on':''}" data-rate="-1" data-id="${id}">${I.down}</button></div></div>${rateOf(id)===-1?`<div class="reasons">${['Schmerz','Langweilig','Aufbau nervt','Zu leicht'].map(w=>`<button data-why="${w}" data-id="${id}" class="${S.rate[id]&&S.rate[id].why===w?'on':''}">${w}</button>`).join('')}</div>`:''}</div>`).join('')}
+     ${P.exIds.map(id=>`<div class="rrow" data-rr="${id}"><div class="h"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.4"></div><div class="nm">${esc(EX[id].n)}<span>${P.buf[id]?esc(fmtSets(id,P.buf[id])):'nicht gemacht'}</span></div><div class="thumbs" ${P.buf[id]?'':'hidden'}><button class="th up ${rateOf(id)===1?'on':''}" data-rate="1" data-id="${id}">${I.up}</button><button class="th down ${rateOf(id)===-1?'on':''}" data-rate="-1" data-id="${id}">${I.down}</button></div></div>${rateOf(id)===-1?`<div class="reasons">${['Schmerz','Langweilig','Aufbau nervt','Zu leicht'].map(w=>`<button data-why="${w}" data-id="${id}" class="${S.rate[id]&&S.rate[id].why===w?'on':''}">${w}</button>`).join('')}</div>`:''}</div>`).join('')}
      </div>`,
    `<button class="bigbtn good" id="fin">${I.check} Speichern</button>`);
   $('#plx').style.display='none';
@@ -1044,7 +1044,7 @@ function custSheet(resume,opt){
       :`<h3>Was willst du heute trainieren?</h3><div class="small" style="margin:4px 0 12px">Muskelgruppen und Zeit selbst wählen.</div>`}
       <div class="gchips">${GROUPS.map(([k,l,sub])=>`<button class="gchip ${st.groups.includes(k)?'on':''}" data-g="${k}"><b>${l}</b><span>${sub||'&nbsp;'}</span><small>${dot(k)}</small></button>`).join('')}</div>
       <h2 style="margin-top:16px">Zeit in Minuten</h2><div class="segs">${durList().map(d=>`<button class="${d===st.dur?'on':''}" data-d="${d}">${d}</button>`).join('')}</div>
-      ${b.ex.length?`<div class="csum">${b.ex.length} Übungen · ${b.ex.length*b.R} Sätze · ca. ${est} Min</div>${nt}
+      ${b.ex.length?`<div class="csum">${b.ex.length} Übungen · ${b.ex.length*b.R}&nbsp;Sätze · <span class="nw">ca. ${est}&nbsp;Min${est<st.dur*0.8?` (statt ${st.dur})`:""}</span></div>${nt}
         <div class="exhead" style="margin-top:6px"><span class="small">Tipp auf eine Übung zeigt Video und Technik.</span><button class="linkbtn sm" id="creord">${st.reord?'Fertig':'Reihenfolge ändern'}</button></div>
         <div class="clist">${b.ex.map(row).join('')}</div>
         ${st.pick&&st.pick.i==='add'?picker():''}
@@ -1111,7 +1111,7 @@ function plansSheet(){
     const ws=weekSets(w.ids);
     const cov=GROUPS.map(([g,l])=>{const n=Math.round(ws[g]);return `<span class="cov ${n<5?'lo':n>=10?'ok':''}"><b>${n}</b>${esc(l)}</span>`;}).join('');
     openSheet(`<h3>Meine Pläne</h3><div class="small" style="margin:4px 0 12px">Gespeicherte Trainings. Tipp öffnet den Plan zum Starten oder Ändern.</div>
-      ${pls.length?`<div class="clist">${pls.map(pl=>`<div class="crow"><div class="cmain" data-po="${pl.id}"><div class="fig" data-fig="${pl.ex[0]}" data-aspect="1" data-still="0.4"></div><div class="t"><b>${esc(pl.name)}</b><span>${esc(pl.groups.map(grpLabel).join(' · '))} · ${pl.ex.length} Übungen · ${pl.dur}&nbsp;Min</span></div></div><button class="cbtn" data-pdel="${pl.id}" aria-label="Löschen">${I.x}</button></div>`).join('')}</div>`
+      ${pls.length?`<div class="clist">${pls.map(pl=>`<div class="crow"><div class="cmain" data-po="${pl.id}"><div class="fig" data-fig="${pl.ex[0]}" data-aspect="1" data-still="0.4"></div><div class="t"><b>${esc(pl.name)}</b><span>${esc(pl.groups.map(grpLabel).join(' · '))}&nbsp;· ${pl.ex.length}&nbsp;Übungen&nbsp;· ${pl.dur}&nbsp;Min</span></div></div><button class="cbtn" data-pdel="${pl.id}" aria-label="Löschen">${I.x}</button></div>`).join('')}</div>`
         :`<div class="cnote">Noch kein Plan. Stell unter „Eigenes Training“ etwas zusammen und tipp auf „Als Plan speichern“.</div>`}
       <div class="ctools"><button class="chip" id="pnew">${I.plus.replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} Neuer Plan</button></div>
       ${pls.length?`<h2 style="margin-top:18px">Woche</h2>
@@ -1140,7 +1140,7 @@ function plansSheet(){
 /* Dauer nur für heute ändern (Startkarte) */
 function durSheet(sid){
   const cur=effProf(sid).dur,base=prof().dur;
-  openSheet(`<h3>Wie viel Zeit hast du heute?</h3><div class="small" style="margin:4px 0 14px">Nur für heute. Mehr Zeit: mehr Übungen. Weniger Zeit: weniger Runden.</div>
+  openSheet(`<h3>Wie viel Zeit hast du heute?</h3><div class="small" style="margin:4px 0 14px">Nur für heute. Mehr Zeit: mehr Übungen. Weniger Zeit: weniger Übungen und Runden.</div>
     <div class="segs">${durList().map(d=>`<button class="${d===cur?'on':''}" data-d="${d}">${d}</button>`).join('')}</div>
     <div class="small" style="margin-top:8px">Minuten. Dein Standard: ${base} Min.</div>
     ${cur!==base?`<button class="chip" id="dreset" style="margin-top:12px">Zurück auf ${base} Min</button>`:''}`,
