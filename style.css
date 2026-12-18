@@ -586,3 +586,8 @@ h2{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
 .segs button,.seg button,.wfreq button{min-width:44px;}
 @media(max-width:400px){.opts.g4{grid-template-columns:repeat(4,1fr);}.opts.g4 .opt{min-height:48px;}}
 .mtoggle button{white-space:nowrap;}
+/* 5.13.5 Tippflächen */
+.locseg button,.mtoggle button,.dchips button,.dchips .chip,[data-kgw],#vt{min-height:44px;}
+.flinks a{display:inline-block;padding:12px 0;}
+.chk,label.chk,.crow-chk{min-height:44px;display:flex;align-items:center;}
+label.crepl{min-height:44px;display:flex;align-items:center;gap:10px;}#ntb{min-height:44px;}

@@ -55,8 +55,8 @@ function has(k){if(k==='machine')return true;const e=prof().eq;if(k==='db'||k===
 function allowed(id){if(!EX[id])return false;const r=(window.REQ||{})[id];if(r&&r.rq&&!r.rq.some(g=>g.every(has)))return false;
   return true;}
 function loadSrc(id){const r=(window.REQ||{})[id];if(!r||!r.load)return null;return r.load.find(has)||null;}
-function cfgOf(p){if(p.isGym){const g={30:{stations:4,rounds:3},45:{stations:6,rounds:3},60:{stations:6,rounds:3},75:{stations:7,rounds:3},90:{stations:9,rounds:3}}[p.dur]||{stations:6,rounds:3};
-  const c={...g,warm:true,rest:90,rrest:90};if(p.dur>=60)c.rounds=4;if(p.dur>=90)c.rest=c.rrest=110;if(p.level==='ein'&&p.dur>=60&&p.dur<90){c.rounds=3;c.stations=Math.min(8,c.stations+2);if(p.dur>=75)c.rest=c.rrest=105;}if(p.level==='ein'&&p.dur>=90)c.stations=8;c.auto=c.rounds;const o=S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
+function cfgOf(p){if(p.isGym){const g={30:{stations:4,rounds:3},45:{stations:6,rounds:3},60:{stations:6,rounds:3},75:{stations:7,rounds:3},90:{stations:8,rounds:3}}[p.dur]||{stations:6,rounds:3};
+  const c={...g,warm:true,rest:90,rrest:90};if(p.dur>=60)c.rounds=4;if(p.dur>=90)c.rest=c.rrest=120;if(p.level==='ein'&&p.dur>=60&&p.dur<90){c.rounds=3;c.stations=Math.min(8,c.stations+2);if(p.dur>=75)c.rest=c.rrest=105;}if(p.level==='ein'&&p.dur>=90)c.stations=8;c.auto=c.rounds;const o=S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
   const m={10:{stations:4,rounds:2,warm:false},15:{stations:5,rounds:2,warm:true},20:{stations:5,rounds:3,warm:true},30:{stations:7,rounds:3,warm:true},45:{stations:7,rounds:4,warm:true,rest:30,rrest:90},60:{stations:9,rounds:4,warm:true,rest:30,rrest:90}}[p.dur]||{stations:4,rounds:3,warm:true};
   const c={...m};if(p.level==='ein'&&p.dur<=15)c.rounds=Math.max(2,c.rounds-1);if(p.level==='ein'&&p.dur===20)c.stations=4;
   c.auto=c.rounds;const o=typeof S!=='undefined'&&S&&S.settings&&S.settings.sets;if(o&&o!=='auto')c.rounds=+o;return c;}
@@ -64,7 +64,7 @@ function cfgOf(p){if(p.isGym){const g={30:{stations:4,rounds:3},45:{stations:6,r
 /* Dauer: aus den geplanten Übungen geschätzt (ca. 3 s pro Wiederholung, 10 s Einrichten pro Satz, Pausen, Aufwärmen),
    danach mit der eigenen gemessenen Zeit kalibriert (Median der letzten 5 vollen Einheiten). */
 /* Dauer nur für heute (Startkarte) bzw. eigenes Training: effektives Profil je Einheit */
-function effProf(sid){const p=prof();if(sid==='CUST'&&S.custom)return {...p,dur:S.custom.dur};const o=S.dayDur;if(o&&o.d===TODAY&&o.sid===sid)return {...p,dur:o.dur};const mp=isMP(sid)&&mpOf(sid);if(mp)return {...p,dur:mp.dur};return p;}
+function effProf(sid){const p=prof();if(p.isGym&&/^M/.test(sid||'')&&!(S.dayDur&&S.dayDur.d===TODAY&&S.dayDur.sid===sid))return {...p,dur:Math.min(p.dur,45)};if(sid==='CUST'&&S.custom)return {...p,dur:S.custom.dur};const o=S.dayDur;if(o&&o.d===TODAY&&o.sid===sid)return {...p,dur:o.dur};const mp=isMP(sid)&&mpOf(sid);if(mp)return {...p,dur:mp.dur};return p;}
 /* Eigene, gespeicherte Pläne (S.myPlans) und Woche aus eigenen Plänen (S.myWeek) */
 const isMP=sid=>/^MP_/.test(sid||'');
 function myPlans(){return S.myPlans||(S.myPlans=[]);}
@@ -86,7 +86,7 @@ function sessList(){const p=prof(),c=cfgOf(p);const seen={};
     const id=seen[k]>1?k+String.fromCharCode(96+seen[k]):k;
     return {...t,id,name:t.name+(seen[k]>1?' ('+seen[k]+'.)':'')};});
   SESS_ALL=full; // alle Stationen der Vorlage: Plan deckt auch längere Tage ab
-  const out=full.map(t=>({...t,st:t.st.slice(0,c.stations)}));
+  const out=full.map(t=>({...t,st:t.st.slice(0,p.isGym&&/^M/.test(t.id)?cfgOf({...p,dur:Math.min(p.dur,45)}).stations:c.stations)}));
   if(myWeekOn()){out.length=0;const seenP={};for(const pid of S.myWeek.ids){const pl=planById(pid);if(!pl)continue;seenP[pid]=(seenP[pid]||0)+1;
       out.push({id:'MP_'+pid+(seenP[pid]>1?'_'+seenP[pid]:''),name:pl.name+(seenP[pid]>1?' ('+seenP[pid]+'.)':''),sub:pl.groups.map(grpLabel).join(' · '),reg:regOfGroups(pl.groups),my:pid,st:[]});}}
   if(p.cardio&&p.cardio!=='none'){for(let i=0;i<(p.cardioN||1);i++)out.push({id:i?'RUN2':'RUN',name:CARDIO[p.cardio].label+(i?' 2':''),run:true,ctype:p.cardio});}
@@ -451,7 +451,7 @@ function sessCard(sid,sug){
 }
 function renderHome(){
   ensurePlan();
-  const d=NOW();const dn=doneWk();const xtra=extraWk();const cnt=SESS.filter(s=>!s.run&&dn[s.id]).length+xtra;const tot=SESS.filter(s=>!s.run).length,goal=goalOf();
+  const d=NOW();const dn=doneWk();const xtra=extraWk();const cnt=weekCount();const tot=SESS.filter(s=>!s.run).length,goal=goalOf();
   const dateStr=d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
   const sug=suggestion();
   let main='';
@@ -463,7 +463,7 @@ function renderHome(){
   $('#v-home').innerHTML=`
    <div class="top"><div><div class="date">${esc(dateStr)}</div><h1>Heute</h1></div><button class="iconbtn" id="gear" aria-label="Einstellungen">${I.gear}</button></div>
    ${!isStandalone()&&!S.settings.instSeen&&(S.sessions||[]).length>0?installCard():''}
-   <div class="weekbar"><div class="ring">${ringSvg(Math.min(1,cnt/goal),cnt>=goal?'var(--good)':'var(--accent)')}<b>${cnt}/${goal}</b></div>
+   <div class="weekbar"><div class="ring">${ringSvg(Math.min(1,cnt/goal),cnt>=goal?'var(--good)':'var(--accent)')}<b>${Math.min(cnt,goal)}/${goal}</b></div>
      <div style="flex:1"><div class="wkpills">${SESS.map(s=>`<span class="pill ${dn[s.id]?'done':''}">${dn[s.id]?I.check:''}${s.run?esc(s.name):s.name.replace('Ganzkörper ','')}</span>`).join('')}${cnt>tot?`<span class="pill done extra">${I.check}+${cnt-tot} extra</span>`:''}</div>
      <div class="wkmeta"><span>${cnt>=goal?'Wochenziel geschafft':`Wochenziel: ${goal} ${goal===1?"Training":"Trainings"}`}</span>${streak()?`<span>${streak()} ${streak()===1?'Woche':'Wochen'} in Folge</span>`:''}</div></div></div>
    ${(S.profile&&S.profile.where==='both')?`<div class="locseg"><button class="${curLoc()==='home'?'on':''}" data-loc="home">Zuhause</button><button class="${curLoc()==='gym'?'on':''}" data-loc="gym">Im Studio</button></div>`:''}
@@ -592,7 +592,7 @@ function renderProg(){
     const es=LOG[id];const last=es[es.length-1];const unit=EX[id].type==='time'?' s':'';
     const sc=e=>{const r=entryBest(e);if(r==null)return null;const k=e.kg||0;return k?k*(1+r/30):r;};const bests=es.map(sc);
     let bi=-1,bv=-1;es.forEach((e,i)=>{const v=sc(e);if(v!=null&&v>bv){bv=v;bi=i;}});
-    const be=bi>=0?es[bi]:null;const best=be?(be.kg?`${fmtKg(be.kg)} kg × ${entryBest(be)}`:entryBest(be)+unit):0;
+    const be=bi>=0?es[bi]:null;const best=be?(be.kg?`${entryBest(be)}${unit} mit ${fmtKg(be.kg)} kg`:entryBest(be)+unit):0;
     h+=`<div class="prog"><div class="h"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.3"></div><div class="t"><b>${esc(EX[id].n)}</b><span>Zuletzt ${fmtD(last.d)}: <span class="nw">${esc(last.v)}</span>${best?`<br>Bestwert <span class="nw">${best}</span>`:''}</span></div>${spark(bests.slice(-10))}</div>
       <details><summary><span class="nw">Verlauf (${es.length})</span></summary><table>${[...es].reverse().map(e=>`<tr><td class="d">${fmtD(e.d)}</td><td>${esc(e.v)}</td></tr>`).join('')}</table></details></div>`;
   }
@@ -643,7 +643,7 @@ function openSettings(){
    <div class="setrow"><div><b>Sicherung</b><span>Als Datei sichern oder laden.</span></div><div style="display:flex;gap:6px"><button class="chip" id="exp">Sichern</button><button class="chip" id="imp">Laden</button></div></div>
    <input type="file" id="impf" accept="application/json,.json" style="display:none">
    ${isStandalone()?'':`<h2 class="setgrp">App</h2><div class="setrow"><div><b>Als App installieren</b><span>Startet wie eine App, ohne Browser.</span></div><button class="chip" id="inst">Anleitung</button></div>`}
-   <div class="small" style="margin-top:10px">Version 5.13.4</div>`,
+   <div class="small" style="margin-top:10px">Version 5.13.5</div>`,
   sh=>{
     $$('[data-set]',sh).forEach(b=>b.onclick=()=>{let v=b.dataset.val;if(v==='true')v=true;else if(v==='false')v=false;else if(!isNaN(+v))v=+v;S.settings[b.dataset.set]=v;save();openSettings();renderHome();});
     $('#plan',sh).onclick=()=>{closeSheet();showWizard(true);};
@@ -907,7 +907,7 @@ function stepBonus(st){
   $('#go').onclick=()=>{P.bonusDone=true;const ins=[{k:'ex',id:st.id,slot:null,st:0,r:1,R:2,n:1,bonus:true},{k:'rest',t:30},{k:'ex',id:st.id,slot:null,st:0,r:2,R:2,n:1,bonus:true}];P.steps.splice(P.i+1,0,...ins);if(!P.exIds.includes(st.id))P.exIds.push(st.id);next();};
 }
 function fmtSets(id,b){const x=EX[id];const u=x.type==='time'?' s':'';const k=(b.kgs||[]).filter(v=>v!=null);
-  if(k.length&&new Set(k).size>1)return b.sets.map((r,i)=>`${b.kgs[i]||0}×${r}`).join(' · ')+' (kg×Wdh)';
+  if(k.length&&new Set(k).size>1)return b.sets.map((r,i)=>`${r}${u}\u00a0mit\u00a0${String(b.kgs[i]||0).replace('.',',')}\u00a0kg`).join(' · ');
   const same=b.sets.length>1&&new Set(b.sets).size===1;const r=same?`${b.sets.length} × ${b.sets[0]}${u}`:b.sets.join(' · ')+u;return r+(b.kg?` mit ${String(b.kg).replace('.',',')} kg`:'');}
 function stepEnd(){
   stopTimer();
@@ -922,17 +922,17 @@ function stepEnd(){
   const ok=enoughNow();
   shell(`<div class="summary"><div class="pl-meta" style="margin-top:10px"><span class="st">${ok?'Geschafft':'Beendet'}</span><span>${P.short?'Kurzversion':''}</span></div>
      <h3>${esc(sessObj(P.sid).name)}${ok?' ✓':''}</h3>
-     <div class="sumstats"><div><b>${mins}</b><span>${mins===1?'Minute':'Minuten'}</span></div><div><b>${sets}</b><span>Sätze</span></div><div><b>${weekCount()+(ok?1:0)}/${goalOf()}</b><span>Diese Woche</span></div></div>
+     <div class="sumstats"><div><b>${mins}</b><span>${mins===1?'Minute':'Minuten'}</span></div><div><b>${sets}</b><span>Sätze</span></div><div><b>${Math.min(goalOf(),weekCount()+(ok?1:0))}/${goalOf()}</b><span>Diese Woche</span></div></div>
      ${ok?'':`<div class="small" style="margin:10px 0 0">Zählt noch nicht für die Woche. Dafür fehlen noch ${needSets()-doneSetsNow()} ${needSets()-doneSetsNow()===1?'Satz':'Sätze'}. ${sets?'Deine Sätze werden trotzdem gespeichert.':''}</div>`}
      ${prs.map(p=>`<div class="pr">${I.star} Neuer Bestwert · ${esc(p)}</div>`).join('')}
-     <h2>Wie war's?</h2><div class="small" style="margin:-6px 0 6px">Daumen hoch: kommt öfter. Daumen runter: kommt ab nächster Woche nicht mehr.</div>
-     ${P.exIds.map(id=>`<div class="rrow" data-rr="${id}"><div class="h"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.4"></div><div class="nm">${esc(EX[id].n)}<span>${P.buf[id]?esc(fmtSets(id,P.buf[id])):'nicht gemacht'}</span></div><div class="thumbs" ${P.buf[id]?'':'hidden'}><button class="th up ${rateOf(id)===1?'on':''}" data-rate="1" data-id="${id}">${I.up}</button><button class="th down ${rateOf(id)===-1?'on':''}" data-rate="-1" data-id="${id}">${I.down}</button></div></div>${rateOf(id)===-1?`<div class="reasons">${['Schmerz','Langweilig','Aufbau nervt','Zu leicht'].map(w=>`<button data-why="${w}" data-id="${id}" class="${S.rate[id]&&S.rate[id].why===w?'on':''}">${w}</button>`).join('')}</div>`:''}</div>`).join('')}
+     ${sets?`<h2>Wie war's?</h2><div class="small" style="margin:-6px 0 6px">Daumen hoch: kommt öfter. Daumen runter: kommt ab nächster Woche nicht mehr.</div>
+     ${P.exIds.map(id=>`<div class="rrow" data-rr="${id}"><div class="h"><div class="fig" data-fig="${id}" data-aspect="1" data-still="0.4"></div><div class="nm">${esc(EX[id].n)}<span>${P.buf[id]?esc(fmtSets(id,P.buf[id])):'nicht gemacht'}</span></div><div class="thumbs" ${P.buf[id]?'':'hidden'}><button class="th up ${rateOf(id)===1?'on':''}" data-rate="1" data-id="${id}">${I.up}</button><button class="th down ${rateOf(id)===-1?'on':''}" data-rate="-1" data-id="${id}">${I.down}</button></div></div>${rateOf(id)===-1?`<div class="reasons">${['Schmerz','Langweilig','Aufbau nervt','Zu leicht'].map(w=>`<button data-why="${w}" data-id="${id}" class="${S.rate[id]&&S.rate[id].why===w?'on':''}">${w}</button>`).join('')}</div>`:''}</div>`).join('')}`:''}
      </div>`,
-   `<button class="bigbtn good" id="fin">${I.check} Speichern</button>`);
+   sets?`<button class="bigbtn good" id="fin">${I.check} Speichern</button>`:`<button class="bigbtn" id="fin">Schließen</button>`);
   $('#plx').style.display='none';
   const rer=()=>{const sc=$('.pl-body').scrollTop;stepEnd();$('.pl-body').scrollTop=sc;};
   bindRate($('#player'),rer);
-  $('#fin').onclick=()=>finish(mins);
+  $('#fin').onclick=()=>{if(!sets){closePlayer();renderAll();return;}finish(mins);};
 }
 function finish(mins){
   for(const id in P.buf){const b=P.buf[id];const arr=LOG[id]||(LOG[id]=[]);const ent={d:TODAY,v:fmtSets(id,b),sets:b.sets,kg:b.kg||null};if(b.kgs&&b.kgs.some(k=>k!=null))ent.kgs=b.kgs;
@@ -968,14 +968,14 @@ function riderOf(g,used){const key={brust:'trizeps',ruecken:'bizeps',beine:null}
   const ids=Object.keys(window.MG||{}).filter(id=>EX[id]&&allowed(id)&&!used.has(id)&&rateOf(id)!==-1&&MG[id].p.includes(g));
   if(g==='beine')return ids.filter(id=>id==='calf');
   return ids.filter(id=>(MG[id].f[key]||0)>=1);}
-function buildCustom(groups,dur,seed){
+function buildCustom(groups,dur,seed,full){
   const cfg=cfgOf({...prof(),dur});const R=cfg.rounds,N=cfg.stations;const notes=[];
   const gs=GROUPS.map(x=>x[0]).filter(g=>groups.includes(g));
   if(!gs.length)return {ex:[],of:[],R,N,notes};
   const used=new Set();const r=rng(hash('cust'+TODAY+seed+gs.join()));
   const base=Math.max(1,Math.floor(10/R));
   const cap={},alloc={},recent={};
-  for(const g of gs){const n=custCands(g,new Set()).filter(id=>(MG[id].f[g]||0)>0).length;recent[g]=daysAgo(grpLast(g))<=1;
+  for(const g of gs){const n=custCands(g,new Set()).filter(id=>(MG[id].f[g]||0)>0).length;recent[g]=!full&&daysAgo(grpLast(g))<=1;
     let c=Math.min(base+(riderOf(g,new Set()).length?1:0),n+(riderOf(g,new Set()).length?1:0));
     if(recent[g])c=Math.max(1,Math.floor(c/2));cap[g]=c;alloc[g]=c>0?1:0;}
   let tot=gs.reduce((a,g)=>a+alloc[g],0);
@@ -1076,7 +1076,7 @@ function custSheet(resume,opt){
       const ro=$('#creord',sh);if(ro)ro.onclick=()=>{st.reord=!st.reord;const y=sh.scrollTop;draw();$('#sheet').scrollTop=y;};
       const cr=$('#crep',sh);if(cr)cr.onchange=()=>{st.repl=cr.checked;const y=sh.scrollTop;draw();$('#sheet').scrollTop=y;};
       const savePlan=asNew=>{const nm=($('#cname',sh).value||'').trim();if(!nm){$('#cname',sh).focus();toast('Gib dem Plan einen Namen.');return;}
-        const data={name:nm.slice(0,30),groups:st.groups.slice(),dur:st.dur,ex:b.ex.slice(),of:b.of.slice()};
+        const fb=st.man?b:buildCustom(st.groups,st.dur,st.seed,true);const data={name:nm.slice(0,30),groups:st.groups.slice(),dur:st.dur,ex:fb.ex.slice(),of:fb.of.slice()};
         let p0=!asNew&&st.planId?planById(st.planId):null;
         if(p0)Object.assign(p0,data);else{p0={id:Date.now().toString(36),...data};myPlans().push(p0);}
         st.planId=p0.id;st.name=p0.name;st.man={ex:b.ex.slice(),of:b.of.slice()};save();SESS=sessList();ensurePlan();toast('Plan „'+p0.name+'“ gespeichert');draw();renderHome();};
